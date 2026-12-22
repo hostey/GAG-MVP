@@ -1,35 +1,62 @@
-"""Shared project picker and save action; Streamlit imports only inside UI functions."""
-from .report_service import database_path, ensure_venture, save_assessment, workflow_status
+"""Visible, synchronized venture selection for all GAGS-VIC Streamlit pages."""
+from .report_service import database_path, save_assessment, workflow_status
+from .venture_sync import choose_venture, commit_venture_selection
+
 
 def project_picker(key='vic_active_project'):
     import streamlit as st
     from gags_platform.workspace import init_db, list_projects
     db = database_path()
-    init_db(db)
-    projects = [p for p in list_projects(db) if p['project_type'] == 'venture']
-    with st.sidebar:
-        st.divider()
-        st.caption('GAGS-VIC / ACTIVE VENTURE')
+    try:
+        init_db(db)
+        projects = [p for p in list_projects(db) if p['project_type'] == 'venture']
+    except Exception as exc:
+        st.error(f'Cannot open the GAGS workspace database: {exc}')
+        st.code(str(db))
+        return db, None
+
+    with st.container(border=True):
+        st.markdown('#### Active venture')
         if not projects:
-            st.info('Create a venture in GAGS Workspace to save reports.')
+            st.warning('No active ventures found in the workspace database. Create one in GAGS Workspace first.')
+            st.caption('Database location:')
+            st.code(str(db))
+            try:
+                st.page_link('pages/00_GAGS_Workspace.py', label='Open GAGS Workspace', icon='📁')
+            except Exception:
+                st.caption('Open GAGS Workspace using the left navigation menu.')
             return db, None
-        ids = [p['id'] for p in projects]
-        selected = st.session_state.get(key, st.session_state.get('gags_selected_project'))
-        index = ids.index(selected) if selected in ids else 0
-        pid = st.selectbox('Current venture', ids, index=index, format_func=lambda x: next(p['name'] for p in projects if p['id']==x), key=key)
-        st.session_state['gags_selected_project'] = pid
-        status = workflow_status(db,pid)
-        st.caption(' · '.join(f"{k}: {'✓' if v['saved'] else '—'}" for k,v in status.items() if k!='integrated'))
-        return db,pid
+
+        names = {p['id']: p['name'] for p in projects}
+        ids = list(names)
+        choose_venture(st, projects, key)
+        selected = st.selectbox(
+            'Venture / product', ids, format_func=lambda pid: names[pid], key=key,
+            on_change=commit_venture_selection, args=(st, key),
+            help='This selection is shared with the other VIC pages.'
+        )
+        st.session_state['gags_selected_project'] = selected
+        st.session_state[key + '__last_global'] = selected
+        st.caption('Saved venture: ' + names[selected])
+        status = workflow_status(db, selected)
+        st.caption('Assessment progress: ' + ' · '.join(
+            f"{kind.title()}: {'Saved' if value['saved'] else 'Pending'}"
+            for kind, value in status.items()
+        ))
+        with st.expander('Workspace database diagnostics'):
+            st.code(str(db))
+            st.caption(f'Active ventures in this database: {len(projects)}')
+    return db, selected
+
 
 def save_current_button(db, pid, kind, report, key):
     import streamlit as st
     if not pid:
-        st.caption('Select or create a venture project in GAGS Workspace to save this assessment.')
+        st.warning('Create or select a venture before saving an assessment.')
         return
-    if st.button('Save assessment to selected venture',key=key):
+    if st.button('Save assessment to selected venture', key=key):
         try:
-            rid=save_assessment(db,pid,kind,report)
-            st.success('Saved a new report version: '+rid[:8])
-        except (ValueError,TypeError,KeyError) as exc:
-            st.error('Save rejected: '+str(exc))
+            rid = save_assessment(db, pid, kind, report)
+            st.success('Saved report version ' + rid[:8] + ' to the selected venture.')
+        except (ValueError, TypeError, KeyError) as exc:
+            st.error('Save rejected: ' + str(exc))

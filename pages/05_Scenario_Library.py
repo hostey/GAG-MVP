@@ -43,11 +43,11 @@ DOMAIN_META = {
     "healthcare":        {"icon":"🏥","label":"Healthcare","color":"#0891b2","page":"02_Healthcare_Equity"},
     "national_security": {"icon":"🛡️","label":"Security",  "color":"#dc2626","page":"2_National_Security"},
     "agrotech":          {"icon":"🌾","label":"Agrotech",  "color":"#16a34a","page":"3_Sustainable_Agrotech"},
-    "education":         {"icon":"🎓","label":"Education", "color":"#d97706","page":"Education_Equity"},
+    "education":         {"icon":"🎓","label":"Education", "color":"#d97706","page":"Education_equity"},
     "finance":           {"icon":"💰","label":"Finance",   "color":"#0d9488","page":"Financial_Inclusion"},
-    "judicial":          {"icon":"⚖️","label":"Judicial",  "color":"#7c3aed","page":"Judicial_system"},
+    "judicial":          {"icon":"⚖️","label":"Judicial",  "color":"#7c3aed","page":"judicial_system"},
     "disinformation":    {"icon":"📡","label":"Disinfo",   "color":"#ea580c","page":"Disinformation_Misinformation"},
-    "economic":          {"icon":"💼","label":"Economic",  "color":"#b45309","page":"Economic_Justice"},
+    "economic":          {"icon":"💼","label":"Economic",  "color":"#b45309","page":"11_Economic_Justice"},
 }
 
 SEV_COLOR = {

@@ -8,6 +8,7 @@ import math
 from datetime import datetime, timezone
 from gags_platform.workspace import get_project, latest_reports, save_report
 from gags_vic.workflow.hardware_reports import latest_hardware_report
+from gags_vic.workflow.hardware_evidence import list_evidence, reconcile
 from gags_vic.engines.gags_vic_integrated_assessment import _verify, digest
 
 
@@ -100,6 +101,11 @@ def integrate_saved_hardware(db, project_id, *, save=False):
     other=latest_reports(db,project_id)
     result=assess_hardware(saved['report'],other.get('market'),other.get('assumption'),
                            other.get('competition'),venture_name=project['name'],source_sha256=saved['sha256'])
+    evidence_check=reconcile(saved['report'],list_evidence(db,project_id))
+    result['hardware_evidence']=evidence_check
+    result['modules']['hardware_assumptions']={'present':any(x['status']!='missing' for x in evidence_check['findings'].values()),'compatible':evidence_check['all_checked_and_aligned'],'source_sha256':evidence_check['sha256']}
+    result['issues'] += ['Hardware evidence: '+issue for issue in evidence_check['gaps']]
+    result['assessment_sha256']=digest({k:v for k,v in result.items() if k!='assessment_sha256'})
     if save:
         rid=save_report(db,project_id,'integrated',result)
         return rid,result

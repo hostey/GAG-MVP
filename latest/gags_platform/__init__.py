@@ -1,0 +1,1 @@
+"""GAGS persistent project workspace."""

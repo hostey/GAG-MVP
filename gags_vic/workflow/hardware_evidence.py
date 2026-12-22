@@ -55,33 +55,69 @@ def list_evidence(db, project_id):
     with connect(db) as c:
         return [dict(row) for row in c.execute('SELECT * FROM vic_hardware_evidence WHERE project_id=? ORDER BY created_at DESC,rowid DESC',(project_id,))]
 
-def reconcile(hardware, evidence, *, tolerance=0.05):
-    if hardware.get('model')!='hardware_unit_sales_v1' or not isinstance(hardware.get('inputs'),dict): raise ValueError('Hardware financial report required')
-    if not 0 <= tolerance <= 1: raise ValueError('Invalid tolerance')
+def reconcile(hardware, evidence, *, tolerance=0.05, max_age_days=180, as_of=None):
+    """Conservative, deterministic reconciliation. No external source authentication."""
+    from datetime import date
+    if hardware.get('model') != 'hardware_unit_sales_v1' or not isinstance(hardware.get('inputs'),dict):
+        raise ValueError('Hardware financial report required')
+    if not isinstance(tolerance,(int,float)) or isinstance(tolerance,bool) or not math.isfinite(tolerance) or not 0 <= tolerance <= 1:
+        raise ValueError('Invalid tolerance')
+    if isinstance(max_age_days,bool) or not isinstance(max_age_days,int) or max_age_days < 1:
+        raise ValueError('Invalid evidence expiry window')
+    today = date.today() if as_of is None else date.fromisoformat(as_of) if isinstance(as_of,str) else as_of
+    if not isinstance(today,date): raise ValueError('Invalid as_of date')
     inputs=hardware['inputs']; currency=hardware['currency'].upper()
     findings={}; blockers=[]
     for field,label in FIELDS.items():
         target=inputs.get(field)
-        if isinstance(target,bool) or not isinstance(target,(int,float)) or not math.isfinite(target): raise ValueError('Invalid financial assumption: '+field)
-        matches=[r for r in evidence if r['field']==field and r['currency'].upper()==currency]
-        # Never choose a convenient older claim: use the latest dated claim, with insertion as tie-break.
-        matches.sort(key=lambda r:(r['observed_on'],r['created_at'],r['id']),reverse=True)
+        if isinstance(target,bool) or not isinstance(target,(int,float)) or not math.isfinite(target):
+            raise ValueError('Invalid financial assumption: '+field)
+        matches=[r for r in evidence if r.get('field')==field and str(r.get('currency','')).upper()==currency]
+        matches.sort(key=lambda r:(str(r.get('observed_on','')),str(r.get('created_at','')),str(r.get('id',''))),reverse=True)
         if not matches:
             status='missing'; blockers.append(label+': no same-currency evidence')
             findings[field]={'status':status,'financial_value':target,'evidence_value':None,'evidence_id':None}
             continue
         item=matches[0]; claimed=item['claimed_value']
+        if isinstance(claimed,bool) or not isinstance(claimed,(int,float)) or not math.isfinite(claimed):
+            raise ValueError('Invalid evidence value')
+        try:
+            observed=date.fromisoformat(item['observed_on'])
+        except (TypeError,ValueError,KeyError):
+            observed=None
+        age=(today-observed).days if observed is not None else None
         aligned=abs(target-claimed) <= tolerance*max(abs(target),abs(claimed),1)
-        status=('aligned_checked' if item['verification_status']=='independently_checked' else 'aligned_unverified') if aligned else 'mismatch'
+        # Conflicts must be among current, independently checked claims, not old or unreviewed statements.
+        current_checked=[]
+        for other in matches:
+            try: other_age=(today-date.fromisoformat(other['observed_on'])).days
+            except (ValueError,TypeError,KeyError): continue
+            if 0 <= other_age <= max_age_days and other.get('verification_status')=='independently_checked':
+                value=other.get('claimed_value')
+                if isinstance(value,(int,float)) and not isinstance(value,bool) and math.isfinite(value):
+                    current_checked.append(other)
+        conflicts=[r for r in current_checked if r.get('id')!=item.get('id') and abs(r['claimed_value']-claimed)>tolerance*max(abs(r['claimed_value']),abs(claimed),1)]
+        if age is None or age < 0 or age > max_age_days:
+            status='stale'
+        elif conflicts:
+            status='conflicting'
+        elif not aligned:
+            status='mismatch'
+        elif item.get('verification_status')!='independently_checked':
+            status='aligned_unverified'
+        else:
+            status='aligned_checked'
         if status!='aligned_checked': blockers.append(label+': '+status)
         findings[field]={'status':status,'financial_value':target,'evidence_value':claimed,
-                         'evidence_id':item['id'],'source_reference':item['source_reference'],
-                         'verification_status':item['verification_status'],'observed_on':item['observed_on']}
-    payload={'schema_version':'gags-hardware-evidence-1.0','currency':currency,'findings':findings,
-             'gaps':blockers,'all_checked_and_aligned':not blockers,
-             'limitations':['Verification status is user-declared, not independently authenticated by GAGS.',
-                            'Numeric alignment does not establish demand, commercial viability or source authenticity.',
-                            'No evidence expiry rule or supplier-document authentication is implemented.',
-                            'The latest dated same-currency claim is compared; conflicting older claims require human review.']}
+                         'evidence_id':item.get('id'),'source_reference':item.get('source_reference'),
+                         'verification_status':item.get('verification_status'),'observed_on':item.get('observed_on'),
+                         'age_days':age,'conflicting_evidence_ids':[r.get('id') for r in conflicts]}
+    payload={'schema_version':'gags-hardware-evidence-1.1','currency':currency,'findings':findings,
+             'gaps':blockers,'all_checked_and_aligned':not blockers,'as_of':today.isoformat(),
+             'max_age_days':max_age_days,'tolerance':tolerance,
+             'limitations':['Review status is user-declared; GAGS does not authenticate source documents.',
+                            'Expiry thresholds are configurable screening rules, not universal industry standards.',
+                            'Conflict detection compares same-currency current independently checked records; no FX conversion.',
+                            'Numerical alignment does not prove demand, commercial viability or investment readiness.']}
     payload['sha256']=hashlib.sha256(json.dumps(payload,sort_keys=True,allow_nan=False).encode()).hexdigest()
     return payload

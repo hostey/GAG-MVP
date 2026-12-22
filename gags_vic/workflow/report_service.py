@@ -2,16 +2,13 @@
 
 No implicit uploads, cross-project fallbacks, or claims of source verification.
 """
-from pathlib import Path
-import os
+from gags_vic.workflow.venture_sync import database_path
 from gags_platform.workspace import init_db, get_project, save_report, latest_reports, list_reports
 from gags_vic.engines.gags_vic_integrated_assessment import integrate_assessment, _verify
 
 REPORT_NAMES = {'financial': 'financial', 'market': 'market', 'assumption': 'reconciliation', 'competition': 'competition'}
 REQUIRED = tuple(REPORT_NAMES)
 
-def database_path():
-    return Path(os.environ.get('GAGS_WORKSPACE_DB', str(Path(__file__).resolve().parents[2] / 'data' / 'gags_workspace.sqlite3')))
 
 def ensure_venture(db_path, project_id):
     project = get_project(db_path, project_id)

@@ -53,14 +53,52 @@ def init_db(db_path):
           event_type TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL
         );
         """)
+        _migrate_category(conn)
 
-def create_project(db_path, name, project_type='venture', description=''):
+def _legacy_category(description):
+    """Recover only explicitly labelled legacy category metadata."""
+    prefix = 'Venture category: '
+    first = str(description or '').split('\n', 1)[0]
+    return first[len(prefix):].strip()[:100] if first.startswith(prefix) else ''
+
+
+def _migrate_category(conn):
+    cols = {r['name'] for r in conn.execute('PRAGMA table_info(projects)')}
+    if 'category' not in cols:
+        conn.execute("ALTER TABLE projects ADD COLUMN category TEXT NOT NULL DEFAULT ''")
+    # Existing categories were embedded in descriptions by older Workspace pages.
+    for row in conn.execute("SELECT id, description FROM projects WHERE project_type='venture' AND category='' ").fetchall():
+        category = _legacy_category(row['description'])
+        if category:
+            conn.execute('UPDATE projects SET category=? WHERE id=?', (category, row['id']))
+
+
+def update_project_category(db_path, project_id, category):
+    category = str(category).strip()
+    if not category or len(category) > 100:
+        raise ValueError('Category must be 1–100 characters')
+    with connect(db_path) as conn:
+        _migrate_category(conn)
+        row = conn.execute('SELECT project_type FROM projects WHERE id=?', (project_id,)).fetchone()
+        if not row or row['project_type'] != 'venture':
+            raise ValueError('Active venture project not found')
+        now = utc_now()
+        conn.execute('UPDATE projects SET category=?, updated_at=? WHERE id=?', (category, now, project_id))
+        conn.execute('INSERT INTO project_events VALUES (?,?,?,?,?)',
+                     (str(uuid.uuid4()), project_id, 'category_changed', category, now))
+
+
+def create_project(db_path, name, project_type='venture', description='', category=''):
     name = str(name).strip()
     if not name or len(name)>180: raise ValueError('Project name must be 1–180 characters')
     if project_type not in PROJECT_TYPES: raise ValueError('Unsupported project type')
+    category = str(category).strip()
+    if len(category) > 100: raise ValueError('Category must be at most 100 characters')
+    if project_type != 'venture' and category: raise ValueError('Categories apply only to ventures')
     pid = str(uuid.uuid4()); now=utc_now()
     with connect(db_path) as conn:
-        conn.execute('INSERT INTO projects VALUES (?,?,?,?,?,?,?)', (pid,name,project_type,str(description).strip(),'active',now,now))
+        _migrate_category(conn)
+        conn.execute('INSERT INTO projects (id,name,project_type,description,status,created_at,updated_at,category) VALUES (?,?,?,?,?,?,?,?)', (pid,name,project_type,str(description).strip(),'active',now,now,category))
         conn.execute('INSERT INTO project_events VALUES (?,?,?,?,?)', (str(uuid.uuid4()),pid,'project_created',name,now))
     return pid
 
