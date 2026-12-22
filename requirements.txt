@@ -31,3 +31,5 @@ aiohttp>=3.9.0
 # Testing & Development
 fpdf2
 groq
+
+Authlib
