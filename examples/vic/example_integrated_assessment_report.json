@@ -1,0 +1,51 @@
+{
+  "schema_version": "gags-vic-integrated-1.0",
+  "product": "Demo agricultural advisory service",
+  "currency": "NGN",
+  "gate": "VALIDATE — evidence gaps prevent commercial readiness review",
+  "issues": [
+    "Financial evidence labels remain weak",
+    "Market evidence dimensions missing",
+    "Market evidence dimensions insufficiently supported",
+    "Financial assumptions not linked to evidence",
+    "No independently checked comparable competitor prices"
+  ],
+  "metrics": {
+    "npv": 32879653.26,
+    "contribution_margin": 0.64,
+    "contribution_per_customer": 16000.0,
+    "minimum_cash_balance": 1000000.0,
+    "payback_month_within_horizon": 3,
+    "total_revenue": 102189526.02
+  },
+  "modules": {
+    "financial": {
+      "present": true,
+      "source_sha256": "169bfd7d3a6933918253658dbb13620fb8d712951b213d29cfd68990e9b01069",
+      "original_gate": "VALIDATE — key commercial assumptions lack strong evidence"
+    },
+    "market": {
+      "present": true,
+      "source_sha256": "c9738c3755820f09e81c4d97754379ffe36afc9c2bada26e47003e5481870040",
+      "original_gate": "EVIDENCE GAP — targeted market validation required"
+    },
+    "reconciliation": {
+      "present": true,
+      "source_sha256": "7bc44babd07734ddf91ceeabd8d2662a7b3bea0aeae21debe19d246a29291e8c",
+      "original_gate": "VALIDATE — missing or qualified assumption evidence"
+    },
+    "competition": {
+      "present": true,
+      "source_sha256": "e48ae8d8ccf4b13d7b9108639f96ee5afa98becbf4e95ec129594c78a9b8da75",
+      "original_gate": "RESEARCH REQUIRED — insufficient competitive evidence"
+    }
+  },
+  "limitations": [
+    "A screening synthesis, not investment approval or a probability of profitability.",
+    "SHA-256 verifies report consistency, not source authenticity.",
+    "Competition evidence remains user-declared; independent checks are not authenticated by this module.",
+    "Financial model may omit working capital, financing, tax jurisdiction and product-specific economics.",
+    "Cross-module gate checks are conservative heuristics, not calibrated predictions."
+  ],
+  "assessment_sha256": "f95cd6e682889cd68257c91281972f454d7934bb2fd0c32605d81c687af377d4"
+}

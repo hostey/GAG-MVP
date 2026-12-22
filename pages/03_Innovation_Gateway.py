@@ -1,0 +1,46 @@
+import hashlib, io, json, sqlite3
+import pandas as pd
+import streamlit as st
+from gags_platform.workspace import list_projects
+from gags_vic.workflow.venture_sync import database_path, inspect_database, choose_venture, commit_venture_selection
+from gags_orchestrator.gateway import init, register, versions, plan, run, history, KINDS
+st.set_page_config(page_title='GAGS | Innovation Gateway',layout='wide')
+st.title('GAGS × Hi2e | Innovation Investigation Gateway')
+st.warning('Local trusted-operator pilot only. No institutional access control or approval. Use non-sensitive test data.')
+db=database_path(); ok, reason=inspect_database(db)
+if not ok: st.error(reason); st.stop()
+init(db)
+projects=[p for p in list_projects(db) if p['project_type']=='venture']; names={p['id']:p['name'] for p in projects}
+key='gateway_project'
+if not choose_venture(st,projects,key): st.info('Create an active venture in GAGS Workspace first.'); st.stop()
+pid=st.selectbox('Venture',list(names),format_func=names.get,key=key,on_change=commit_venture_selection,args=(st,key))
+with st.form('gateway_register'):
+    st.subheader('Register product version')
+    version=st.text_input('Version identifier'); kind=st.selectbox('Product type',KINDS); claims=st.text_area('Intended use, users and claims')
+    if st.form_submit_button('Register version'):
+        try: register(db,pid,version,kind,claims); st.success('Version registered')
+        except (ValueError,sqlite3.IntegrityError) as e: st.error(str(e))
+vs=versions(db,pid)
+if not vs: st.stop()
+labels={v['id']:v['version'] for v in vs}; vid=st.selectbox('Investigation version',list(labels),format_func=labels.get,key='gateway_version_'+pid)
+profile=json.loads(next(v['profile'] for v in vs if v['id']==vid)); st.subheader('Investigation plan'); st.json(plan(profile['kind']))
+frame=None; truth=prediction=group=sha=None
+if plan(profile['kind'])['binary_classifier']=='prediction_data_required':
+    file=st.file_uploader('Optional binary prediction CSV',type=['csv'],key='gateway_csv_'+vid)
+    if file:
+        try:
+            raw=file.getvalue()
+            if len(raw)>5*1024*1024: raise ValueError('Maximum 5 MB')
+            frame=pd.read_csv(io.BytesIO(raw))
+            if len(frame)>50000 or len(frame.columns)<2: raise ValueError('Require 2 columns and at most 50,000 rows')
+            sha=hashlib.sha256(raw).hexdigest(); cols=list(frame.columns)
+            truth=st.selectbox('Ground truth',cols); prediction=st.selectbox('Prediction',cols,index=1); group=st.selectbox('Subgroup',[None]+cols)
+        except Exception as e: st.error(str(e)); st.stop()
+if st.button('Execute supported investigations',type='primary'):
+    try: run(db,pid,vid,frame,truth,prediction,group,sha); st.success('Investigation snapshot saved — not approved')
+    except Exception as e: st.error(str(e))
+st.subheader('Investigation history')
+for item in history(db,pid,vid):
+    with st.expander(item['created']+' · '+item['id'][:8]):
+        if item['report'] is None: st.error('Snapshot integrity mismatch'); continue
+        st.json(item['report']); st.download_button('Export provisional intelligence JSON',json.dumps(item['report'],indent=2),file_name='investigation_'+item['id']+'.json',mime='application/json',key=item['id'])

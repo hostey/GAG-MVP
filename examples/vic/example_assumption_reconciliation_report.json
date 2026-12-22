@@ -1,0 +1,68 @@
+{
+  "schema_version": "gags-vic-reconciliation-1.0",
+  "product": "Demo agricultural advisory service",
+  "financial_inputs_sha256": "a8cb4ee4689d2e036a884218874271d9149069c92b4874f60068d48fe8d7b5ab",
+  "market_evidence_sha256": "124601e4f714584caf320459bd0502f04f04269563e0f138f67519b317cee6df",
+  "assumption_coverage": {
+    "linked": [
+      "price",
+      "variable_cost"
+    ],
+    "unlinked": [
+      "acquisition_cost_per_new_customer",
+      "fixed_monthly_cost",
+      "initial_investment",
+      "monthly_churn_rate",
+      "monthly_new_customers",
+      "starting_customers"
+    ]
+  },
+  "findings": [
+    {
+      "assumption": "price",
+      "evidence_id": "p1",
+      "relation": "supports",
+      "source": "TEST-INVOICE",
+      "strength": "transactional",
+      "observed_on": "2026-11-01",
+      "stale": false,
+      "comparable": true,
+      "numeric_check": {
+        "assumed": 25000.0,
+        "observed": 25000,
+        "relative_difference": 0.0,
+        "outside_tolerance": false
+      },
+      "issues": [],
+      "note": "Hypothetical monthly fee; verify matching customer segment and billing period"
+    },
+    {
+      "assumption": "variable_cost",
+      "evidence_id": "c1",
+      "relation": "supports",
+      "source": "TEST-QUOTE",
+      "strength": "primary",
+      "observed_on": "2026-11-01",
+      "stale": false,
+      "comparable": true,
+      "numeric_check": {
+        "assumed": 9000.0,
+        "observed": 9000,
+        "relative_difference": 0.0,
+        "outside_tolerance": false
+      },
+      "issues": [],
+      "note": "Hypothetical cost per customer per month; verify quote scope"
+    }
+  ],
+  "conflict_count": 0,
+  "qualified_link_count": 0,
+  "decision_gate": "VALIDATE — missing or qualified assumption evidence",
+  "limitations": [
+    "Links and comparability are analyst declarations, not authenticated facts.",
+    "Supporting values require matching units, periods, and population definitions.",
+    "No live competitor search, market sizing, causal inference, or profitability probability.",
+    "Evidence links do not override financial assumptions or automatically update forecasts."
+  ],
+  "assessment_sha256": "1f7312bc8216d078e1eff93e150e5e24f426f9026b909ac296f6ec1f00d17ff1"
+}

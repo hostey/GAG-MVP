@@ -1,0 +1,4 @@
+evidence_id,competitor,kind,offering,source_url,observed_on,claim,status,price,currency,price_unit,segment,geography,limitations
+DEMO-C1,DemoFarm Alpha,direct,Advisory subscription,https://example.org/demo-alpha,2026-10-01,Illustrative monthly fee,unverified,12000,NGN,per month,Smallholder farmers,Nigeria,FICTIONAL TEST DATA NOT REAL MARKET EVIDENCE
+DEMO-C2,DemoFarm Beta,indirect,SMS farm alerts,https://example.org/demo-beta,2026-10-02,Illustrative monthly fee,unverified,5000,NGN,per month,Smallholder farmers,Nigeria,FICTIONAL TEST DATA NOT REAL MARKET EVIDENCE
+DEMO-C3,DemoFarm Gamma,substitute,Extension agent service,https://example.org/demo-gamma,2026-10-03,Illustrative offline substitute,unverified,,,,Smallholder farmers,Nigeria,FICTIONAL TEST DATA NOT REAL MARKET EVIDENCE

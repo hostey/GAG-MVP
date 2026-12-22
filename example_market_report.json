@@ -1,0 +1,97 @@
+{
+  "schema_version": "gags-vic-market-1.0",
+  "product": "Demo agricultural advisory service",
+  "evidence_sha256": "124601e4f714584caf320459bd0502f04f04269563e0f138f67519b317cee6df",
+  "evidence": [
+    {
+      "evidence_id": "c1",
+      "dimension": "cost",
+      "kind": "supplier_quote",
+      "claim": "Hypothetical unit cost",
+      "source": "TEST-QUOTE",
+      "observed_on": "2026-11-01",
+      "strength": "primary",
+      "sample_size": 1,
+      "supporting_value": 9000,
+      "currency": "NGN",
+      "limitations": "Synthetic test only"
+    },
+    {
+      "evidence_id": "p1",
+      "dimension": "price",
+      "kind": "paid_order",
+      "claim": "Hypothetical monthly fee",
+      "source": "TEST-INVOICE",
+      "observed_on": "2026-11-01",
+      "strength": "transactional",
+      "sample_size": 1,
+      "supporting_value": 25000,
+      "currency": "NGN",
+      "limitations": "Synthetic test only"
+    }
+  ],
+  "dimension_coverage": {
+    "demand": {
+      "records": 0,
+      "primary_or_transactional": 0,
+      "transactional": 0,
+      "sources": 0,
+      "evidence_ids": []
+    },
+    "price": {
+      "records": 1,
+      "primary_or_transactional": 1,
+      "transactional": 1,
+      "sources": 1,
+      "evidence_ids": [
+        "p1"
+      ]
+    },
+    "competition": {
+      "records": 0,
+      "primary_or_transactional": 0,
+      "transactional": 0,
+      "sources": 0,
+      "evidence_ids": []
+    },
+    "cost": {
+      "records": 1,
+      "primary_or_transactional": 1,
+      "transactional": 0,
+      "sources": 1,
+      "evidence_ids": [
+        "c1"
+      ]
+    },
+    "distribution": {
+      "records": 0,
+      "primary_or_transactional": 0,
+      "transactional": 0,
+      "sources": 0,
+      "evidence_ids": []
+    }
+  },
+  "missing_dimensions": [
+    "demand",
+    "competition",
+    "distribution"
+  ],
+  "unsupported_dimensions": [
+    "demand",
+    "competition",
+    "distribution"
+  ],
+  "market_gate": "EVIDENCE GAP \u2014 targeted market validation required",
+  "warnings": [
+    "Missing evidence dimensions: demand, competition, distribution",
+    "No first-party or transactional evidence for: demand, competition, distribution",
+    "Evidence strength and source identity are self-declared, not independently authenticated."
+  ],
+  "linked_financial_inputs_sha256": null,
+  "limitations": [
+    "No external research or independent source verification is performed.",
+    "Source records may be biased, outdated, duplicated across underlying populations or incomplete.",
+    "No TAM/SAM/SOM or success probability is inferred from sparse records.",
+    "The gate is a screening aid, not investment approval."
+  ]
+}

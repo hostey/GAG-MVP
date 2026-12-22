@@ -1,0 +1,160 @@
+{
+  "schema_version": "gags-vic-competitive-1.0",
+  "product": "Demo agricultural advisory service",
+  "as_of": "2026-11-19",
+  "records": [
+    {
+      "evidence_id": "DEMO-C1",
+      "competitor": "DemoFarm Alpha",
+      "kind": "direct",
+      "offering": "Advisory subscription",
+      "source_url": "https://example.org/demo-alpha",
+      "observed_on": "2026-10-01",
+      "claim": "Illustrative monthly fee",
+      "status": "unverified",
+      "price": 12000.0,
+      "currency": "NGN",
+      "price_unit": "per month",
+      "segment": "Smallholder farmers",
+      "geography": "Nigeria",
+      "limitations": "FICTIONAL TEST DATA NOT REAL MARKET EVIDENCE",
+      "warnings": [
+        "Claim not independently verified"
+      ]
+    },
+    {
+      "evidence_id": "DEMO-C2",
+      "competitor": "DemoFarm Beta",
+      "kind": "indirect",
+      "offering": "SMS farm alerts",
+      "source_url": "https://example.org/demo-beta",
+      "observed_on": "2026-10-02",
+      "claim": "Illustrative monthly fee",
+      "status": "unverified",
+      "price": 5000.0,
+      "currency": "NGN",
+      "price_unit": "per month",
+      "segment": "Smallholder farmers",
+      "geography": "Nigeria",
+      "limitations": "FICTIONAL TEST DATA NOT REAL MARKET EVIDENCE",
+      "warnings": [
+        "Claim not independently verified"
+      ]
+    },
+    {
+      "evidence_id": "DEMO-C3",
+      "competitor": "DemoFarm Gamma",
+      "kind": "substitute",
+      "offering": "Extension agent service",
+      "source_url": "https://example.org/demo-gamma",
+      "observed_on": "2026-10-03",
+      "claim": "Illustrative offline substitute",
+      "status": "unverified",
+      "price": null,
+      "currency": "",
+      "price_unit": "",
+      "segment": "Smallholder farmers",
+      "geography": "Nigeria",
+      "limitations": "FICTIONAL TEST DATA NOT REAL MARKET EVIDENCE",
+      "warnings": [
+        "Claim not independently verified",
+        "No structured price evidence"
+      ]
+    }
+  ],
+  "competitors": [
+    {
+      "competitor": "DemoFarm Alpha",
+      "evidence_ids": [
+        "DEMO-C1"
+      ],
+      "kinds": [
+        "direct"
+      ],
+      "warnings": [
+        "Claim not independently verified"
+      ],
+      "price_observations": [
+        {
+          "evidence_id": "DEMO-C1",
+          "price": 12000.0,
+          "currency": "NGN",
+          "unit": "per month",
+          "status": "unverified"
+        }
+      ]
+    },
+    {
+      "competitor": "DemoFarm Beta",
+      "evidence_ids": [
+        "DEMO-C2"
+      ],
+      "kinds": [
+        "indirect"
+      ],
+      "warnings": [
+        "Claim not independently verified"
+      ],
+      "price_observations": [
+        {
+          "evidence_id": "DEMO-C2",
+          "price": 5000.0,
+          "currency": "NGN",
+          "unit": "per month",
+          "status": "unverified"
+        }
+      ]
+    },
+    {
+      "competitor": "DemoFarm Gamma",
+      "evidence_ids": [
+        "DEMO-C3"
+      ],
+      "kinds": [
+        "substitute"
+      ],
+      "warnings": [
+        "Claim not independently verified",
+        "No structured price evidence"
+      ],
+      "price_observations": []
+    }
+  ],
+  "coverage": {
+    "records": 3,
+    "competitors": 3,
+    "direct_competitors": 1,
+    "unverified_records": 3,
+    "comparable_prices": 2,
+    "independently_checked_comparable_prices": 0
+  },
+  "price_comparisons": [
+    {
+      "competitor": "DemoFarm Alpha",
+      "price": 12000.0,
+      "currency": "NGN",
+      "unit": "per month",
+      "evidence_id": "DEMO-C1",
+      "status": "unverified"
+    },
+    {
+      "competitor": "DemoFarm Beta",
+      "price": 5000.0,
+      "currency": "NGN",
+      "unit": "per month",
+      "evidence_id": "DEMO-C2",
+      "status": "unverified"
+    }
+  ],
+  "decision_gate": "RESEARCH REQUIRED — insufficient competitive evidence",
+  "warnings": [
+    "Evidence and verification statuses are user-declared; URLs are not automatically authenticated.",
+    "No independently checked comparable price observations."
+  ],
+  "limitations": [
+    "No inference of market share, market size, product superiority, or profitability.",
+    "Prices are only compared when currency and unit labels exactly match; product scope may still differ.",
+    "A source URL or API search snippet does not establish the truth of a claim."
+  ],
+  "assessment_sha256": "d57632e678590abd6c651218413443c688f6264218525d7026e0431b5a7ac4ed"
+}

@@ -1,0 +1,11 @@
+﻿evidence_id,dimension,kind,claim,source,observed_on,strength,sample_size,supporting_value,currency,limitations
+ME-001,demand,customer_interview,Illustrative: 18 of 25 farmers expressed interest in weather alerts,DEMO-INTERVIEWS-001,2026-10-02,primary,25,18,,Synthetic example; no interviews were conducted
+ME-002,demand,pilot_usage,Illustrative: 14 of 20 pilot accounts used the prototype weekly,DEMO-PILOT-001,2026-10-09,primary,20,14,,Synthetic usage; not observed behavior
+ME-003,price,paid_order,Illustrative: five test customers paid NGN 25000 each,DEMO-RECEIPTS-001,2026-10-12,transactional,5,25000,NGN,Fictional receipts; do not treat as actual payment evidence
+ME-004,price,customer_interview,Illustrative: 12 of 25 interviewees indicated a price preference,DEMO-INTERVIEWS-002,2026-10-03,primary,25,20000,NGN,Stated willingness to pay is not actual purchase behavior
+ME-005,competition,competitor,Illustrative: competing service priced at NGN 18000 monthly,DEMO-COMPETITOR-001,2026-10-06,secondary,0,18000,NGN,Invented competitor and price for workflow testing
+ME-006,competition,customer_interview,Illustrative: 10 respondents already use an alternative advisory channel,DEMO-INTERVIEWS-003,2026-10-04,primary,25,10,,Synthetic sample; not representative
+ME-007,cost,supplier_quote,Illustrative: data service quote of NGN 7000 per account monthly,DEMO-QUOTE-001,2026-10-07,primary,0,7000,NGN,No actual supplier quote exists
+ME-008,cost,supplier_quote,Illustrative: SMS delivery estimate of NGN 1500 per account monthly,DEMO-QUOTE-002,2026-10-08,secondary,0,1500,NGN,Synthetic estimate; verify actual usage and pricing
+ME-009,distribution,pilot_usage,Illustrative: 16 of 20 users accessed the service on mobile,DEMO-PILOT-002,2026-10-10,primary,20,16,,Synthetic pilot metrics
+ME-010,distribution,other,Illustrative: a cooperative offered to introduce the service to members,DEMO-CHANNEL-001,2026-10-11,unverified,0,,,Fictional expression of interest; no agreement
