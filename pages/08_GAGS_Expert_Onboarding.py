@@ -1,7 +1,10 @@
 """Signed-in, self-service application to join the GAGS expert pool."""
 
+import base64
 from datetime import datetime
 import html
+import mimetypes
+from pathlib import Path
 
 import streamlit as st
 
@@ -22,177 +25,391 @@ st.set_page_config(
 )
 inject_workflow_style()
 
-# World-class white-background, centered editorial styling
+# ══════════════════════════════════════════════════════════════════════════════
+# PAGE-SCOPED VISUAL LAYER — white editorial surface, centred measure.
+#
+# Palette:
+#   Ink        #0B1220   Primary text
+#   Slate      #334155   Secondary text
+#   Muted      #64748B   Tertiary / captions
+#   Hairline   #E2E8F0   Borders, dividers
+#   Hairline-2 #CBD5E1   Stronger borders
+#   Paper      #FFFFFF   Surfaces (intentionally white)
+#   Mist       #F8FAFC   Subtle wash
+#   Teal       #0D9488   Primary accent
+#   Teal Soft  #14B8A6   Accent glow
+#   Indigo     #6366F1   Secondary accent
+#
+# Layout rules applied here:
+#   • Content is centred at a readable measure (max 860px).
+#   • The banner image is rendered ONCE through Streamlit, inside a styled
+#     frame, with a fixed aspect ratio and object-fit: cover.
+#   • No negative margins; the title block flows under the image naturally.
+#   • Forms use hairline cards; primary CTA uses the teal→indigo gradient.
+#   • Visible focus rings on every interactive surface (WCAG 2.2 AA 2.4.11).
+# ══════════════════════════════════════════════════════════════════════════════
 st.markdown(
     """
     <style>
+        :root {
+            --e-ink:        #0B1220;
+            --e-slate:      #334155;
+            --e-muted:      #64748B;
+            --e-hairline:   #E2E8F0;
+            --e-hairline-2: #CBD5E1;
+            --e-paper:      #FFFFFF;
+            --e-mist:       #F8FAFC;
+            --e-teal:       #0D9488;
+            --e-teal-soft:  #14B8A6;
+            --e-indigo:     #6366F1;
+            --e-emerald:    #059669;
+            --e-amber:      #F59E0B;
+            --e-rose:       #E11D48;
+        }
+
+        /* ── White canvas, centred measure ─────────────────────────────── */
         .stApp,
         [data-testid="stAppViewContainer"],
         [data-testid="stHeader"] {
-            background-color: #FFFFFF !important;
-            color: #0F172A !important;
+            background-color: var(--e-paper) !important;
+            color: var(--e-ink) !important;
         }
-
+        [data-testid="stHeader"] {
+            border-bottom: 1px solid var(--e-hairline);
+            backdrop-filter: blur(8px);
+            background: rgba(255,255,255,.85) !important;
+        }
         [data-testid="stMainBlockContainer"] {
-            max-width: 840px !important;
+            max-width: 860px !important;
             margin: 0 auto !important;
             padding: 2.25rem 1.5rem 5rem 1.5rem !important;
         }
 
-        .gags-section-eyebrow {
-            font-size: 0.75rem;
+        /* ── Banner: one image, one frame, one overlay ─────────────────── */
+        .e-banner {
+            position: relative;
+            border-radius: 18px;
+            overflow: hidden;
+            border: 1px solid var(--e-hairline);
+            background: #0F172A;
+            box-shadow: 0 20px 40px -28px rgba(15, 23, 42, .55);
+            margin: 0 0 1.5rem 0;
+        }
+        .e-banner img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 25%;
+            display: block;
+        }
+        .e-banner .e-banner-media {
+            position: relative;
+            aspect-ratio: 16 / 7;
+            max-height: 380px;
+            overflow: hidden;
+        }
+        .e-banner .e-banner-scrim {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                180deg,
+                rgba(15, 23, 42, 0.06) 0%,
+                rgba(15, 23, 42, 0.42) 55%,
+                rgba(15, 23, 42, 0.90) 100%
+            );
+            pointer-events: none;
+        }
+        .e-banner .e-banner-body {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding: 0 1.75rem 1.5rem 1.75rem;
+            color: #FFFFFF;
+            z-index: 2;
+        }
+        .e-banner .e-kicker {
+            display: inline-block;
+            font-size: .68rem;
             font-weight: 700;
-            letter-spacing: 0.08em;
+            letter-spacing: .1em;
             text-transform: uppercase;
-            color: #475569;
-            margin: 2rem 0 0.35rem 0;
+            color: #E2E8F0;
+            background: rgba(15, 23, 42, .72);
+            border: 1px solid rgba(255, 255, 255, .22);
+            border-radius: 999px;
+            padding: .28rem .72rem;
+            margin-bottom: .55rem;
         }
-
-        .gags-section-title {
+        .e-banner .e-banner-title {
             font-size: 1.35rem;
+            font-weight: 800;
+            letter-spacing: -.02em;
+            line-height: 1.22;
+            margin: 0 0 .35rem 0;
+        }
+        .e-banner .e-banner-sub {
+            font-size: .92rem;
+            line-height: 1.55;
+            color: #E2E8F0;
+            margin: 0;
+            max-width: 62ch;
+        }
+
+        /* ── Section headers ──────────────────────────────────────────── */
+        .e-eyebrow {
+            font-size: .68rem;
             font-weight: 700;
-            letter-spacing: -0.02em;
-            color: #0F172A;
-            margin: 0 0 0.5rem 0;
+            letter-spacing: .14em;
+            text-transform: uppercase;
+            color: var(--e-teal);
+            margin: 2rem 0 .35rem 0;
         }
-
-        .gags-section-lead {
-            font-size: 0.95rem;
+        .e-title {
+            font-size: 1.32rem;
+            font-weight: 800;
+            letter-spacing: -.02em;
+            color: var(--e-ink);
+            margin: 0 0 .5rem 0;
+            line-height: 1.25;
+        }
+        .e-lead {
+            font-size: .93rem;
             line-height: 1.6;
-            color: #475569;
-            margin: 0 0 1.25rem 0;
+            color: var(--e-slate);
+            margin: 0 0 1.15rem 0;
+            max-width: 70ch;
         }
 
-        .gags-identity-bar {
+        /* ── Identity bar ─────────────────────────────────────────────── */
+        .e-identity {
             display: flex;
             flex-wrap: wrap;
-            gap: 0.5rem 1.5rem;
+            gap: .5rem 1.5rem;
             align-items: center;
-            background: #F8FAFC;
-            border: 1px solid #E2E8F0;
+            background: var(--e-mist);
+            border: 1px solid var(--e-hairline);
             border-radius: 12px;
-            padding: 0.8rem 1.1rem;
-            margin: 0.75rem 0 1.25rem 0;
-            font-size: 0.86rem;
-            color: #334155;
+            padding: .8rem 1.1rem;
+            margin: .75rem 0 1.25rem 0;
+            font-size: .86rem;
+            color: var(--e-slate);
         }
+        .e-identity strong { color: var(--e-ink); }
 
-        .gags-steps-grid {
+        /* ── Steps grid ───────────────────────────────────────────────── */
+        .e-steps {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-            gap: 0.75rem;
-            margin: 0.75rem 0 1.25rem 0;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: .75rem;
+            margin: .75rem 0 1.25rem 0;
         }
-
-        .gags-step-card {
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
+        .e-step {
+            background: var(--e-paper);
+            border: 1px solid var(--e-hairline);
             border-radius: 12px;
-            padding: 0.9rem 0.95rem;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            padding: .95rem 1rem;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+            transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
         }
-
-        .gags-step-num {
+        .e-step:hover {
+            border-color: rgba(13, 148, 136, .35);
+            box-shadow: 0 10px 22px -18px rgba(13, 148, 136, .55);
+            transform: translateY(-1px);
+        }
+        .e-step-num {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 22px;
-            height: 22px;
+            width: 24px;
+            height: 24px;
             border-radius: 999px;
-            background: #0F172A;
+            background: linear-gradient(135deg, var(--e-teal), var(--e-indigo));
             color: #FFFFFF;
-            font-size: 0.75rem;
+            font-size: .74rem;
+            font-weight: 800;
+            margin-bottom: .55rem;
+        }
+        .e-step-title {
+            font-size: .86rem;
             font-weight: 700;
-            margin-bottom: 0.5rem;
+            color: var(--e-ink);
+            margin-bottom: .22rem;
+            letter-spacing: -.005em;
+        }
+        .e-step-copy {
+            font-size: .78rem;
+            line-height: 1.5;
+            color: var(--e-muted);
         }
 
-        .gags-step-title {
-            font-size: 0.85rem;
-            font-weight: 700;
-            color: #0F172A;
-            margin-bottom: 0.25rem;
-        }
-
-        .gags-step-copy {
-            font-size: 0.78rem;
-            line-height: 1.45;
-            color: #475569;
-        }
-
-        .gags-status-banner {
-            background: #F8FAFC;
-            border: 1px solid #CBD5E1;
-            border-left: 4px solid #0F172A;
+        /* ── Status banner ────────────────────────────────────────────── */
+        .e-status {
+            position: relative;
+            background: var(--e-mist);
+            border: 1px solid var(--e-hairline);
+            border-left: 4px solid var(--e-teal);
             border-radius: 12px;
             padding: 1rem 1.25rem;
             margin: 1.25rem 0;
         }
-
-        .gags-status-label {
-            font-size: 0.75rem;
+        .e-status .e-status-label {
+            font-size: .68rem;
             text-transform: uppercase;
-            letter-spacing: 0.07em;
-            color: #64748B;
+            letter-spacing: .1em;
+            color: var(--e-muted);
             font-weight: 700;
         }
-
-        .gags-status-value {
+        .e-status .e-status-value {
             font-size: 1.05rem;
-            font-weight: 700;
-            color: #0F172A;
-            margin-top: 0.15rem;
+            font-weight: 800;
+            color: var(--e-ink);
+            margin-top: .15rem;
+            letter-spacing: -.01em;
+        }
+        .e-status .e-status-note {
+            margin-top: .6rem;
+            color: var(--e-slate);
+            font-size: .88rem;
         }
 
+        /* ── Streamlit container cards ────────────────────────────────── */
         [data-testid="stVerticalBlockBorderWrapper"] {
-            background-color: #FFFFFF !important;
-            border-color: #E2E8F0 !important;
+            background-color: var(--e-paper) !important;
+            border-color: var(--e-hairline) !important;
             border-radius: 14px !important;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, .04) !important;
         }
 
+        /* ── Inputs ───────────────────────────────────────────────────── */
         .stTextInput input,
         .stTextArea textarea,
         .stNumberInput input,
         [data-baseweb="select"] > div {
-            background-color: #FFFFFF !important;
-            border-color: #CBD5E1 !important;
+            background-color: var(--e-paper) !important;
+            border-color: var(--e-hairline-2) !important;
             border-radius: 10px !important;
-            color: #0F172A !important;
+            color: var(--e-ink) !important;
+            transition: border-color .15s ease, box-shadow .15s ease;
         }
-
         .stTextInput input:focus,
         .stTextArea textarea:focus,
-        .stNumberInput input:focus {
-            border-color: #0F172A !important;
-            box-shadow: 0 0 0 1px #0F172A !important;
+        .stNumberInput input:focus,
+        [data-baseweb="select"] > div:focus-within {
+            border-color: var(--e-teal-soft) !important;
+            box-shadow: 0 0 0 3px rgba(20, 184, 166, .18) !important;
         }
 
+        /* ── Buttons ──────────────────────────────────────────────────── */
         .stButton > button[kind="primary"] {
-            background-color: #0F172A !important;
+            background: linear-gradient(135deg, var(--e-teal) 0%, #0F766E 60%, var(--e-indigo) 120%) !important;
             color: #FFFFFF !important;
             border: none !important;
             border-radius: 10px !important;
-            padding: 0.65rem 1.35rem !important;
-            font-weight: 600 !important;
+            padding: .65rem 1.35rem !important;
+            font-weight: 700 !important;
+            letter-spacing: .01em;
             width: 100%;
+            box-shadow: 0 10px 24px -16px rgba(13, 148, 136, .65);
+            transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
         }
-
         .stButton > button[kind="primary"]:hover {
-            background-color: #1E293B !important;
+            transform: translateY(-1px);
+            filter: brightness(1.04);
+            box-shadow: 0 14px 28px -16px rgba(13, 148, 136, .75);
+        }
+        .stButton > button:not([kind="primary"]) {
+            background-color: var(--e-paper) !important;
+            color: var(--e-ink) !important;
+            border: 1px solid var(--e-hairline-2) !important;
+            border-radius: 10px !important;
+            font-weight: 600 !important;
+            transition: background .15s ease, border-color .15s ease;
+        }
+        .stButton > button:not([kind="primary"]):hover {
+            background-color: var(--e-mist) !important;
+            border-color: var(--e-teal-soft) !important;
+        }
+        .stButton > button:focus-visible {
+            outline: 2px solid var(--e-teal-soft) !important;
+            outline-offset: 2px !important;
         }
 
-        .stButton > button:not([kind="primary"]) {
-            background-color: #FFFFFF !important;
-            color: #0F172A !important;
-            border: 1px solid #CBD5E1 !important;
-            border-radius: 10px !important;
+        /* ── Expanders ────────────────────────────────────────────────── */
+        [data-testid="stExpander"] {
+            border: 1px solid var(--e-hairline) !important;
+            border-radius: 12px !important;
+            background: var(--e-paper);
+            overflow: hidden;
+            transition: border-color .15s ease, box-shadow .15s ease;
+        }
+        [data-testid="stExpander"]:hover {
+            border-color: rgba(13, 148, 136, .32) !important;
+            box-shadow: 0 8px 20px -16px rgba(13, 148, 136, .45);
+        }
+        [data-testid="stExpander"] details > summary {
+            font-weight: 600;
+            color: var(--e-ink);
+        }
+
+        /* ── Alerts ───────────────────────────────────────────────────── */
+        [data-testid="stAlert"] {
+            border-radius: 12px;
+            border: 1px solid var(--e-hairline);
+            background: var(--e-paper);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, .02);
+        }
+        [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p {
+            font-weight: 600;
+            letter-spacing: -.003em;
         }
 
         hr {
-            border-color: #E2E8F0 !important;
+            border-color: var(--e-hairline) !important;
             margin: 1.75rem 0 !important;
         }
+
+        /* ── Responsive ───────────────────────────────────────────────── */
+        @media (max-width: 720px) {
+            [data-testid="stMainBlockContainer"] {
+                padding: 1.5rem 1rem 4rem 1rem !important;
+            }
+            .e-banner .e-banner-media { aspect-ratio: 16 / 10; }
+            .e-banner .e-banner-body { padding: 0 1rem 1rem 1rem; }
+            .e-banner .e-banner-title { font-size: 1.1rem; }
+            .e-banner .e-banner-sub { font-size: .84rem; }
+        }
     </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+# ══════════════════════════════════════════════════════════════════════════════
+# BANNER — rendered ONCE, inside a single styled frame.
+# ══════════════════════════════════════════════════════════════════════════════
+BANNER_PATH = Path(__file__).resolve().parent.parent / "assets" / "Ideas Become Enterprises in the Innovation Lab.png"
+banner_img_html = ""
+if BANNER_PATH.exists():
+    mime = mimetypes.guess_type(BANNER_PATH.name)[0] or "image/png"
+    encoded = base64.b64encode(BANNER_PATH.read_bytes()).decode("ascii")
+    banner_img_html = f'<img src="data:{mime};base64,{encoded}" alt="GAGS innovation lab banner" />'
+
+st.markdown(
+    f"""
+    <div class="e-banner">
+        <div class="e-banner-media">
+            {banner_img_html}
+            <div class="e-banner-scrim"></div>
+        </div>
+        <div class="e-banner-body">
+            <div class="e-kicker">GAGS Expert Pool · Independent Assurance</div>
+            <div class="e-banner-title">Multidisciplinary review grounded in evidence</div>
+            <p class="e-banner-sub">
+                Researchers, domain specialists, and community-informed practitioners partnering
+                with the Centre to verify claims, surface risks, and uphold public accountability.
+            </p>
+        </div>
+    </div>
     """,
     unsafe_allow_html=True,
 )
@@ -223,7 +440,7 @@ except ValueError:
 display_name = str(getattr(user, "name", "GAGS expert"))
 st.markdown(
     f"""
-    <div class="gags-identity-bar">
+    <div class="e-identity">
         <span><strong>Applicant:</strong> {html.escape(display_name)}</span>
         <span><strong>Verified email:</strong> {html.escape(email)}</span>
         <span><strong>Provider:</strong> {html.escape(str(issuer))}</span>
@@ -240,36 +457,36 @@ if not ok:
 
 profile = application_for(db, subject)
 
-# Onboarding guide
-st.markdown('<div class="gags-section-eyebrow">Process</div>', unsafe_allow_html=True)
-st.markdown('<div class="gags-section-title">How to apply</div>', unsafe_allow_html=True)
+# ── Onboarding guide ────────────────────────────────────────────────────────
+st.markdown('<div class="e-eyebrow">Process</div>', unsafe_allow_html=True)
+st.markdown('<div class="e-title">How to apply</div>', unsafe_allow_html=True)
 st.markdown(
     """
-    <div class="gags-steps-grid">
-        <div class="gags-step-card">
-            <div class="gags-step-num" aria-hidden="true">1</div>
-            <div class="gags-step-title">Check your fit</div>
-            <div class="gags-step-copy">Relevant training or practical experience supported by verifiable references.</div>
+    <div class="e-steps">
+        <div class="e-step">
+            <div class="e-step-num" aria-hidden="true">1</div>
+            <div class="e-step-title">Check your fit</div>
+            <div class="e-step-copy">Relevant training or practical experience supported by verifiable references.</div>
         </div>
-        <div class="gags-step-card">
-            <div class="gags-step-num" aria-hidden="true">2</div>
-            <div class="gags-step-title">Prepare evidence</div>
-            <div class="gags-step-copy">DOIs, public profiles, credentials, patents, or technical reports.</div>
+        <div class="e-step">
+            <div class="e-step-num" aria-hidden="true">2</div>
+            <div class="e-step-title">Prepare evidence</div>
+            <div class="e-step-copy">DOIs, public profiles, credentials, patents, or technical reports.</div>
         </div>
-        <div class="gags-step-card">
-            <div class="gags-step-num" aria-hidden="true">3</div>
-            <div class="gags-step-title">Complete profile</div>
-            <div class="gags-step-copy">Select domain, specialties, availability, and conflict disclosures.</div>
+        <div class="e-step">
+            <div class="e-step-num" aria-hidden="true">3</div>
+            <div class="e-step-title">Complete profile</div>
+            <div class="e-step-copy">Select domain, specialties, availability, and conflict disclosures.</div>
         </div>
-        <div class="gags-step-card">
-            <div class="gags-step-num" aria-hidden="true">4</div>
-            <div class="gags-step-title">Centre review</div>
-            <div class="gags-step-copy">Administrators verify evidence; submitting does not grant case access.</div>
+        <div class="e-step">
+            <div class="e-step-num" aria-hidden="true">4</div>
+            <div class="e-step-title">Centre review</div>
+            <div class="e-step-copy">Administrators verify evidence; submitting does not grant case access.</div>
         </div>
-        <div class="gags-step-card">
-            <div class="gags-step-num" aria-hidden="true">5</div>
-            <div class="gags-step-title">Assignment</div>
-            <div class="gags-step-copy">Separate Case or Venture Reviewer appointment unlocks assigned work.</div>
+        <div class="e-step">
+            <div class="e-step-num" aria-hidden="true">5</div>
+            <div class="e-step-title">Assignment</div>
+            <div class="e-step-copy">Separate Case or Venture Reviewer appointment unlocks assigned work.</div>
         </div>
     </div>
     """,
@@ -297,16 +514,16 @@ if profile:
     raw_status = str(profile.get("status", ""))
     status_text = status_labels.get(raw_status, raw_status or "Unknown")
     note_html = (
-        f"<div style='margin-top:0.6rem;color:#334155;'><strong>Centre note:</strong> "
+        f"<div class='e-status-note'><strong>Centre note:</strong> "
         f"{html.escape(str(profile['application_note']))}</div>"
         if profile.get("application_note")
         else ""
     )
     st.markdown(
         f"""
-        <div class="gags-status-banner">
-            <div class="gags-status-label">Application status</div>
-            <div class="gags-status-value">{html.escape(status_text)}</div>
+        <div class="e-status">
+            <div class="e-status-label">Application status</div>
+            <div class="e-status-value">{html.escape(status_text)}</div>
             {note_html}
         </div>
         """,
@@ -327,14 +544,14 @@ if profile:
 
 st.divider()
 
-# Profile & evidence
-st.markdown('<div class="gags-section-eyebrow">Verification</div>', unsafe_allow_html=True)
+# ── Profile & evidence ──────────────────────────────────────────────────────
+st.markdown('<div class="e-eyebrow">Verification</div>', unsafe_allow_html=True)
 st.markdown(
-    '<div class="gags-section-title">Expert profile and evidence for verification</div>',
+    '<div class="e-title">Expert profile and evidence for verification</div>',
     unsafe_allow_html=True,
 )
 st.markdown(
-    '<div class="gags-section-lead">Provide references the Centre can verify—such as '
+    '<div class="e-lead">Provide references the Centre can verify—such as '
     "publications with DOIs, institutional profiles, credential registries, patents, or technical "
     "reports. Do not enter passwords, national ID numbers, or confidential third-party records.</div>",
     unsafe_allow_html=True,
