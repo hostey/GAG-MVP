@@ -206,7 +206,12 @@ def run_navigation():
         )
         st.success(f"Administrator access confirmed. Welcome, {actor_name}. The full GAGS workspace is available.")
     elif assigned_roles.intersection({"reviewer", "admin"}):
-        allowed_sections = {"GAGS assurance pathway": SECTIONS["GAGS assurance pathway"]}
+        # The shared Home page is available across roles so its public
+        # intelligence rail is not hidden from submitters or reviewers.
+        allowed_sections = {
+            "": SECTIONS[""],
+            "GAGS assurance pathway": SECTIONS["GAGS assurance pathway"],
+        }
         allowed_sections["GAGS Centre operations"] = (("pages/08_GAGS_Expert_Onboarding.py", "Expert onboarding guide", False),)
         if "admin" in assigned_roles:
             allowed_sections["GAGS Centre operations"] = SECTIONS["GAGS Centre operations"] + (
@@ -217,12 +222,14 @@ def run_navigation():
             st.info(f"Centre reviewer access confirmed for {actor_name}. GAGS workflow pages are available; venture data remains role-scoped.")
     elif has_case_assignments:
         allowed_sections = {
+            "": SECTIONS[""],
             "GAGS case assignments": (("pages/06_GAGS_Review_Reports.py", "04 · Assigned Expert Reviews", True),),
             "GAGS Centre operations": (("pages/08_GAGS_Expert_Onboarding.py", "Expert onboarding guide", False),),
         }
         st.info(f"Expert case assignment found for {actor_name}. You can access only your assigned GAGS case reviews.")
     else:
         allowed_sections = {
+            "": SECTIONS[""],
             "My GAGS portal": (("pages/00_GAGS_Workspace.py", "Submit and track my innovations", True),),
             "Expert onboarding": (("pages/08_GAGS_Expert_Onboarding.py", "Guide & apply to be a GAGS expert", False),),
         }
@@ -233,6 +240,9 @@ def run_navigation():
     st.sidebar.button("Sign out", key="gags_global_logout", on_click=st.logout)
 
     needed = [path for items in allowed_sections.values() for path, _, _ in items]
+    # Home uses this allow-list to avoid showing links to routes hidden by
+    # role-based navigation while remaining available to every signed-in user.
+    st.session_state["gags_allowed_page_paths"] = tuple(needed)
     missing = [path for path in needed if not (ROOT / path).is_file()]
     if missing:
         st.error("The GAGS installation is missing registered pages:")

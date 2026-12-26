@@ -1,0 +1,13 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "gags-live-intelligence-publisher",
+	"main": "src/index.js",
+	"compatibility_date": "2026-12-26",
+	"workers_dev": true,
+	"kv_namespaces": [
+		{
+			"binding": "FEED_STORE",
+			"id": "fc5412083e4b4222a4a10698e8a7fed3"
+		}
+	]
+}
