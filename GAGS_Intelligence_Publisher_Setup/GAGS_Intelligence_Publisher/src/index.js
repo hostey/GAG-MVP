@@ -131,8 +131,36 @@ export default {
       } catch (error) {
         return json({ error: error.message }, 400);
       }
+      const replace = payload.mode === "replace";
+      let existingItems = [];
+      if (!replace) {
+        const previous = await env.FEED_STORE.get(FEED_KEY);
+        if (previous) {
+          try {
+            const parsed = JSON.parse(previous);
+            if (Array.isArray(parsed.items)) existingItems = parsed.items;
+          } catch {
+            existingItems = [];
+          }
+        }
+      }
+      const merged = new Map();
+      for (const item of existingItems) {
+        if (item && typeof item.id === "string") merged.set(item.id, item);
+      }
+      for (const item of feed.items) merged.set(item.id, item);
+      const items = Array.from(merged.values())
+        .sort((left, right) => Date.parse(right.updated_at) - Date.parse(left.updated_at))
+        .slice(0, MAX_ITEMS);
+      feed.items = items;
+      feed.generated_at = new Date().toISOString();
       await env.FEED_STORE.put(FEED_KEY, JSON.stringify(feed));
-      return json({ status: "published", item_count: feed.items.length, generated_at: feed.generated_at });
+      return json({
+        status: "published",
+        received_count: payload.items.length,
+        stored_count: feed.items.length,
+        generated_at: feed.generated_at,
+      });
     }
 
     return json({ error: "Not found" }, 404);

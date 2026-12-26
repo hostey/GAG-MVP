@@ -1,0 +1,28 @@
+{
+  "publisher": "GAGS industry intelligence feed",
+  "items": [
+    {
+      "id": "ng-osun-transport-levy-2026-12-26",
+      "title": "Osun transport levy digitisation: duplicate-charge assurance opportunity",
+      "sector": "Transport and public revenue",
+      "location": "Osun State, Nigeria",
+      "published_at": "2026-12-26T06:40:00+01:00",
+      "updated_at": "2026-12-26T06:40:00+01:00",
+      "summary": "On 24 December 2026, the Osun State Governor ordered immediate electronic enrolment of commercial transport operators and vehicles. The 8 December implementation announcement says daily levies should apply only on verified operating days and duplicate collection is prohibited. Payment-enforcement results, levy rates, and reductions in illegal levies have not been verified.",
+      "why_it_matters": "The announced rules create a practical need to reconcile operating-day records, charges, payment confirmations, and disputes. Since enforcement outcomes are unverified, this is an assurance opportunity to investigate rather than evidence that the controls are already working.",
+      "gags_relevance": "GAGS research question: can an independent assurance process identify duplicate or invalid charges and support fair dispute resolution when revenue records are incomplete, without collecting unnecessary personal or location data? Treat the government announcements as source evidence for the policy intent only; independently verify implementation outcomes.",
+      "centre_opportunity": "Transport Levy Assurance Engine: independent software to detect duplicate charges, charges recorded on non-operating days, and unresolved payment confirmations after network interruptions.\n\nPotential customers: state transport ministries, revenue authorities, and transport associations.\n\nPilot: simulate 100 fictional operator-days containing duplicates, non-operating days, and delayed payment confirmations. Measure detection rate, false flags, and dispute-resolution time against manual reconciliation. Do not use live tracking or personal data.\n\nResearch question: how can decentralised revenue systems reconcile incomplete records without unfairly charging operators?\n\nPotential revenue: a paid independent quality-assurance study, followed by licensing if demand is demonstrated.\n\nInitial Centre expertise: computer science, databases, and cybersecurity, with a transport policy specialist. No open procurement has been verified.",
+      "confidence": "Policy announced; outcomes unverified",
+      "sources": [
+        {
+          "label": "Osun State Government — 24 December 2026 electronic-enrolment directive",
+          "url": "https://www.osunstate.gov.ng/2026/12/governor-adeleke-directs-immediate-commencement-of-electronic-enrolment-of-commercial-transport-operators-and-vehicles-across-osun-state/"
+        },
+        {
+          "label": "Osun State Government — 8 December 2026 implementation announcement",
+          "url": "https://www.osunstate.gov.ng/2026/12/osun-government-constitutes-state-transport-and-traffic-management-committee-appoints-state-and-zonal-park-management-executives-announces-compulsory-enrolment-of-commercial-transport-operators-and/"
+        }
+      ]
+    }
+  ]
+}
