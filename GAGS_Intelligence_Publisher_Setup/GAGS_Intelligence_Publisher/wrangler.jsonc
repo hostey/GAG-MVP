@@ -9,5 +9,12 @@
 			"binding": "FEED_STORE",
 			"id": "fc5412083e4b4222a4a10698e8a7fed3"
 		}
-	]
+	],
+	"vars": {
+  "DRIVE_FILE_ID": "12qWQXllwKutOdv_Qe9h7MOVuppx3_IBm"
+},
+"triggers": {
+  "crons": ["0 0,6,12,18 * * *"]
 }
+}
+

@@ -65,5 +65,6 @@ with main:
                     column.page_link(path, label=title)
 
 with intelligence:
-    render_intelligence_rail()
+    with st.container(height="stretch", border=True, key="gags_intelligence_full_height_panel"):
+        render_intelligence_rail()
 
