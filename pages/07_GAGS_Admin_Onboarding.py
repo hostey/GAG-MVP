@@ -143,6 +143,25 @@ metrics[1].metric("AI assurance cases", counts["ai_cases"] or 0)
 metrics[2].metric("Venture-wide reviewers", sum(row["role"] == "reviewer" for row in roster))
 metrics[3].metric("Signed-in accounts", identity_count)
 
+st.markdown("### Reviewer progress")
+st.caption("Progress is grouped by GAGS case and assigned Venture Reviewer. Draft notes remain private to the reviewer; this view shows checklist completion, save time and whether a Centre decision has been recorded.")
+try:
+    progress_rows = submission_reports.review_progress_for_project(db, pid, actor_sub)
+except (ValueError, PermissionError, OSError) as exc:
+    progress_rows = []
+    st.error("Could not load reviewer progress: " + str(exc))
+if progress_rows:
+    progress_frame = pd.DataFrame(progress_rows).rename(columns={
+        "case_id": "GAGS case", "submission": "Submission", "reviewer": "Reviewer",
+        "progress": "Checklist progress", "status": "Review status", "last saved": "Last saved",
+        "latest Centre decision": "Centre decision",
+    })
+    st.dataframe(progress_frame, hide_index=True, use_container_width=True)
+elif counts["cases"]:
+    st.info("No venture-wide reviewers have been assigned to these cases yet. Case-specific specialist assignments and their submitted assessments appear in the sections below.")
+else:
+    st.caption("Reviewer progress will appear after a GAGS submission is registered and a Venture Reviewer is assigned.")
+
 st.markdown("### Provision a Venture Reviewer")
 st.caption("A Venture Reviewer has access to all GAGS cases under this selected venture and can take part in the independent Centre review. Use this only when the expert needs standing venture-wide access.")
 eligible = experts.approved_experts(db, actor_sub, pid)
@@ -218,8 +237,27 @@ else:
 
 st.markdown("### Case-specific expert assignments")
 if assignments:
-    table = pd.DataFrame(assignments).rename(columns={"case_id": "GAGS case", "title": "Submission", "display_name": "Expert", "review_domain": "Review domain", "due_date": "Due", "status": "Assignment status", "assigned_at": "Assigned at", "assigned_by_name": "Assigned by", "expert_status": "Credential status"})
-    st.dataframe(table[["GAGS case", "Submission", "Expert", "Review domain", "Due", "Assignment status", "Credential status", "Assigned at", "Assigned by"]], hide_index=True, use_container_width=True)
+    assignment_view = []
+    for row in assignments:
+        assessment = experts.latest_assessment(db, row["assignment_id"], row["subject"])
+        current_hash = submission_reports.readiness(db, row["case_id"])["snapshot_sha256"]
+        if not assessment:
+            assessment_status = "Not submitted"
+        elif assessment["integrity"] != "verified":
+            assessment_status = "Integrity check failed"
+        elif assessment["snapshot_sha256"] != current_hash:
+            assessment_status = "Submitted · evidence changed since assessment"
+        else:
+            assessment_status = "Submitted · current evidence"
+        assignment_view.append({
+            "GAGS case": row["case_id"], "Submission": row["title"], "Expert": row["display_name"],
+            "Review domain": row["review_domain"], "Due": row["due_date"] or "Not set",
+            "Assignment status": row["status"], "Assessment progress": assessment_status,
+            "Credential status": row["expert_status"], "Assigned at": row["assigned_at"],
+            "Assigned by": row["assigned_by_name"],
+        })
+    table = pd.DataFrame(assignment_view)
+    st.dataframe(table, hide_index=True, use_container_width=True)
     active_options = {row["assignment_id"]: f"{row['case_id']} · {row['display_name']} · {row['review_domain']}" for row in assignments if row["status"] == "active"}
     if active_options:
         with st.form("gags_revoke_case_expert"):

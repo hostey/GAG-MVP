@@ -223,7 +223,12 @@ def run_navigation():
     elif has_case_assignments:
         allowed_sections = {
             "": SECTIONS[""],
-            "GAGS case assignments": (("pages/06_GAGS_Review_Reports.py", "04 · Assigned Expert Reviews", True),),
+            # Keep case-specific reviewers inside the same visible pathway
+            # hierarchy as Venture Reviewers, while exposing only the one
+            # page their assignment authorizes.
+            "GAGS assurance pathway": (
+                ("pages/06_GAGS_Review_Reports.py", "04 · Independent Review & Reports", True),
+            ),
             "GAGS Centre operations": (("pages/08_GAGS_Expert_Onboarding.py", "Expert onboarding guide", False),),
         }
         st.info(f"Expert case assignment found for {actor_name}. You can access only your assigned GAGS case reviews.")

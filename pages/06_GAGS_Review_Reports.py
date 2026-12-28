@@ -52,18 +52,91 @@ if not accessible:
     st.stop()
 
 labels = {p["id"]: p["name"] for p in accessible}
-selected_project = st.selectbox(
-    "Assigned GAGS case or venture",
-    list(labels),
-    format_func=lambda project_id: labels[project_id],
-    key="gags_review_project",
-)
+review_accessible = [
+    project for project in accessible
+    if ((principal(db, project["id"], actor_sub) or {}).get("role") in ("reviewer", "admin"))
+    or project["id"] in assigned_project_ids
+]
+project_cases_map = {}
+for project in accessible:
+    try:
+        project_cases_map[project["id"]] = submission_reports.list_cases(db, project["id"], actor_sub)
+    except (ValueError, PermissionError):
+        project_cases_map[project["id"]] = []
+
+if st.session_state.get("gags_review_project") not in labels:
+    st.session_state["gags_review_project"] = None
+if st.session_state.get("gags_review_case"):
+    try:
+        current_case = submission_reports.get_case(db, st.session_state["gags_review_case"])
+        if not current_case or current_case["project_id"] not in labels:
+            st.session_state["gags_review_case"] = None
+    except (ValueError, OSError):
+        st.session_state["gags_review_case"] = None
+
+if review_accessible:
+    st.sidebar.markdown("### Assigned ventures")
+    st.sidebar.caption("Select a venture to open its assigned GAGS cases.")
+    for project in review_accessible:
+        project_id = project["id"]
+        project_cases = project_cases_map.get(project_id, [])
+        is_selected = st.session_state.get("gags_review_project") == project_id
+        if st.sidebar.button(
+            project["name"],
+            key="gags_sidebar_venture_" + project_id,
+            type="primary" if is_selected else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state["gags_review_project"] = project_id
+            st.session_state["gags_review_case"] = None
+            st.rerun()
+        st.sidebar.caption(f"{len(project_cases)} assigned case(s)" + (" · selected" if is_selected else ""))
+        if is_selected:
+            for sidebar_case in project_cases:
+                label = sidebar_case["title"]
+                if len(label) > 48:
+                    label = label[:45] + "…"
+                if st.sidebar.button(
+                    "↳ " + label,
+                    key="gags_sidebar_case_" + sidebar_case["case_id"],
+                    type="primary" if st.session_state.get("gags_review_case") == sidebar_case["case_id"] else "secondary",
+                    use_container_width=True,
+                ):
+                    st.session_state["gags_review_project"] = project_id
+                    st.session_state["gags_review_case"] = sidebar_case["case_id"]
+                    st.rerun()
+
+if not st.session_state.get("gags_review_project"):
+    st.markdown("### Your assigned ventures")
+    st.caption("Open a venture to see its assigned GAGS submissions. Your review progress is saved per case and is visible to you when you return.")
+    dashboard_projects = review_accessible or accessible
+    cards = st.columns(min(3, max(1, len(dashboard_projects))))
+    for index, project in enumerate(dashboard_projects):
+        project_role = principal(db, project["id"], actor_sub)
+        project_cases = project_cases_map.get(project["id"], [])
+        with cards[index % len(cards)]:
+            st.markdown("#### " + html.escape(project["name"]))
+            st.caption((project_role["role"].title() if project_role else "Case-specific expert") + f" · {len(project_cases)} assigned case(s)")
+            if project_cases:
+                open_label = "Open assigned venture" if project_role else "Open assigned case"
+                if st.button(open_label, key="open_review_project_" + project["id"], type="primary", use_container_width=True):
+                    st.session_state["gags_review_project"] = project["id"]
+                    st.session_state["gags_review_case"] = None
+                    st.rerun()
+            else:
+                st.info("No GAGS submissions are available yet.")
+    st.stop()
+
+selected_project = st.session_state["gags_review_project"]
+if selected_project not in labels:
+    st.session_state["gags_review_project"] = None
+    st.rerun()
 role = principal(db, selected_project, actor_sub)
 role_label = role["role"].title() if role else "Case-specific expert"
 st.caption(f"Signed in as {html.escape(actor_name)} · project role: {role_label}")
 
 try:
-    cases = submission_reports.list_cases(db, selected_project, actor_sub)
+    cases = project_cases_map.get(selected_project) or submission_reports.list_cases(db, selected_project, actor_sub)
 except (ValueError, PermissionError) as exc:
     st.error(str(exc))
     st.stop()
@@ -73,17 +146,48 @@ if not cases:
     st.page_link("pages/00_GAGS_Workspace.py", label="Register a new GAGS submission", icon="📝")
     st.stop()
 
-case_ids = [item["case_id"] for item in cases]
-case_id = st.selectbox(
-    "Submission",
-    case_ids,
-    format_func=lambda value: next(
-        f"{row['case_id']} · {row['title']} · {row['status'].replace('_', ' ').title()}"
-        for row in cases if row["case_id"] == value
-    ),
-    key="gags_review_case",
-)
+if not st.session_state.get("gags_review_case"):
+    if st.button("← Back to assigned ventures", key="review_back_to_ventures"):
+        st.session_state["gags_review_project"] = None
+        st.rerun()
+    st.markdown("### " + html.escape(labels[selected_project]))
+    st.caption("Choose a case to start or continue its review. Draft notes stay private to the reviewer who saved them.")
+    for item in cases:
+        assignment_rows = expert_governance.assignment_for_case(db, item["case_id"], actor_sub)
+        item_role = role["role"] if role else "Case-specific expert"
+        draft = None
+        if role and role["role"] in ("reviewer", "admin") and actor_sub != item["submitter_sub"]:
+            try:
+                draft = submission_reports.get_review_draft(db, item["case_id"], actor_sub)
+            except (ValueError, PermissionError):
+                draft = None
+        gate = submission_reports.readiness(db, item["case_id"])
+        applicable_keys = [key for key, _ in submission_reports.REVIEW_PROGRESS_CHECKS if key != "ai" or gate["ai_required"]]
+        completed = sum(bool((draft or {}).get("checks", {}).get(key)) for key in applicable_keys)
+        total = len(applicable_keys)
+        latest_item = submission_reports.latest_review(db, item["case_id"])
+        with st.container(border=True):
+            st.markdown("#### " + html.escape(item["title"]))
+            st.caption(f"{item['case_id']} · {submission_reports.SUBMISSION_TYPE_LABELS.get(item['submission_type'], item['submission_type'])} · {item_role}")
+            if role and role["role"] in ("reviewer", "admin"):
+                st.progress(completed / total, text=f"Your review progress · {completed} of {total} checks · {round(100 * completed / total)}%")
+                if draft and draft.get("updated_at"):
+                    st.caption("Last saved: " + draft["updated_at"] + (" · evidence changed since save; refresh your review" if draft.get("stale") else ""))
+            else:
+                prior = expert_governance.latest_assessment(db, assignment_rows[0]["assignment_id"], actor_sub) if assignment_rows else None
+                st.caption("Specialist assessment: " + ("Submitted · " + prior["created_at"] if prior else "Not submitted"))
+            st.caption("Centre readiness: " + ("Ready for independent review" if gate["state"] == "ready_for_independent_review" else "Evidence work remains") + (" · Decision recorded" if latest_item else ""))
+            button_text = "Continue review" if (draft and draft.get("updated_at")) or latest_item else "Start review"
+            if st.button(button_text, key="open_review_case_" + item["case_id"], type="primary", use_container_width=True):
+                st.session_state["gags_review_case"] = item["case_id"]
+                st.rerun()
+    st.stop()
+
+case_id = st.session_state["gags_review_case"]
 selected_case = next(row for row in cases if row["case_id"] == case_id)
+if st.button("← Back to assigned cases", key="review_back_to_cases"):
+    st.session_state["gags_review_case"] = None
+    st.rerun()
 case_assignments = expert_governance.assignment_for_case(db, case_id, actor_sub)
 case_reviewer_only = not (role and role["role"] in ("reviewer", "admin")) and bool(case_assignments)
 
@@ -196,6 +300,44 @@ if role and role["role"] in ("reviewer", "admin") and not history_intact:
     st.error("Review entry is disabled because the audit chain failed integrity verification.")
 
 if can_review:
+    draft = submission_reports.get_review_draft(db, case_id, actor_sub)
+    if draft.get("stale"):
+        st.warning("The evidence changed after your last saved progress. Review the updated evidence before marking checks complete.")
+    elif draft.get("updated_at"):
+        st.caption("Your review draft was last saved " + draft["updated_at"] + ". Save progress as often as needed; this does not record a Centre decision.")
+    st.markdown('<div class="gags-section-title">Review progress</div>', unsafe_allow_html=True)
+    st.caption("Work through the checklist over one or more sessions. Draft notes are visible only to you. The Centre administrator can see completion status and last-save time, but not draft notes.")
+    with st.form("gags_review_progress_" + case_id):
+        progress_values = {}
+        checklist_columns = st.columns(2)
+        applicable_keys = [key for key, _ in submission_reports.REVIEW_PROGRESS_CHECKS if key != "ai" or gate["ai_required"]]
+        completed_before_save = sum(bool(draft.get("checks", {}).get(key)) for key in applicable_keys)
+        st.progress(completed_before_save / len(applicable_keys), text=f"Saved checklist progress · {completed_before_save} of {len(applicable_keys)} checks")
+        for index, (key, label) in enumerate(submission_reports.REVIEW_PROGRESS_CHECKS):
+            enabled = key != "ai" or gate["ai_required"]
+            progress_values[key] = checklist_columns[index % 2].checkbox(
+                label if enabled else label + " (not applicable)",
+                value=bool(draft.get("checks", {}).get(key, False)) if enabled else True,
+                disabled=not enabled,
+                key="gags_review_check_" + case_id + "_" + key,
+            )
+        draft_notes = st.text_area("Private working notes (reviewer only)", value=draft.get("private_notes", ""), max_chars=6000,
+                                   help="These notes are not included in the submitter report or visible in the admin progress table.")
+        recommendation_options = ("",) + submission_reports.DECISIONS
+        saved_recommendation = draft.get("draft_decision", "")
+        draft_decision = st.selectbox("Provisional recommendation (not an official decision)", ("",) + submission_reports.DECISIONS,
+            index=recommendation_options.index(saved_recommendation) if saved_recommendation in recommendation_options else 0,
+            format_func=lambda value: "Not decided" if not value else {"accepted_for_next_stage": "Accept for next controlled stage", "changes_requested": "Request changes or more evidence", "not_recommended": "Do not recommend in current form"}[value])
+        save_progress = st.form_submit_button("Save review progress", type="secondary", use_container_width=True)
+    if save_progress:
+        try:
+            submission_reports.save_review_draft(db, case_id, actor_sub=actor_sub, actor_name=actor_name,
+                checks=progress_values, private_notes=draft_notes, draft_decision=draft_decision)
+            st.session_state["gags_review_flash"] = "Review progress saved. You can return to this case later."
+            st.rerun()
+        except (ValueError, PermissionError, OSError) as exc:
+            st.error(str(exc))
+
     st.markdown('<div class="gags-section-title">Record the independent decision</div>', unsafe_allow_html=True)
     with st.form("gags_independent_review_" + case_id):
         decision = st.selectbox(
@@ -207,7 +349,7 @@ if can_review:
                 "not_recommended": "Do not recommend in current form",
             }[value],
         )
-        public_reason = st.text_area("Reason shared with the submitter (10–3000 characters)", max_chars=3000)
+        public_reason = st.text_area("Reason shared with the submitter (10–3000 characters)")
         internal_notes = st.text_area("Internal Centre notes (not shared with the submitter)", max_chars=6000)
         save_decision = st.form_submit_button("Record review decision", type="primary", use_container_width=True)
     if save_decision:
@@ -254,4 +396,4 @@ try:
 except (ValueError, PermissionError) as exc:
     st.error(str(exc))
 
-st.page_link("pages/04_GAGS_Scientific_Intelligence_Studio.py", label="Return to Step 03 · Scientific & AI Assurance")
+st.caption("To return to the assurance workbench, select Step 03 · Scientific & AI Assurance from the GAGS sidebar.")

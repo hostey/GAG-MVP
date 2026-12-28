@@ -76,6 +76,14 @@ HUMANITAS_PRINCIPLES = (
 )
 REGISTRATION_PROFILE_SCHEMA = 1
 DECISIONS = ("accepted_for_next_stage", "changes_requested", "not_recommended")
+REVIEW_PROGRESS_CHECKS = (
+    ("scope", "Submission scope, intended use and affected people reviewed"),
+    ("claims", "Material claims matched against the submitted evidence"),
+    ("science", "Scientific or technical methods, results and limitations reviewed"),
+    ("humanitas", "Humanitas, fairness, safety, privacy and societal controls reviewed"),
+    ("ai", "AI assurance reviewed where AI is involved"),
+    ("recommendation", "Open issues and a reasoned Centre recommendation prepared"),
+)
 
 
 def validate_registration_profile(profile):
@@ -332,6 +340,145 @@ def init(db):
             "CREATE INDEX IF NOT EXISTS idx_gags_submission_reports_case "
             "ON gags_submission_reports(case_id,created_at)"
         )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS gags_review_drafts(
+            case_id TEXT NOT NULL REFERENCES gags_submissions(case_id),
+            reviewer_sub TEXT NOT NULL,
+            reviewer_name TEXT NOT NULL,
+            checks_json TEXT NOT NULL DEFAULT '{}',
+            private_notes TEXT NOT NULL DEFAULT '',
+            draft_decision TEXT NOT NULL DEFAULT '',
+            snapshot_sha256 TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY(case_id,reviewer_sub))"""
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_gags_review_drafts_case "
+            "ON gags_review_drafts(case_id,updated_at)"
+        )
+
+
+def _review_draft_actor(db, case_id, actor_sub):
+    from gags_vic.workflow.evidence_access import require_role
+
+    case = get_case(db, case_id)
+    if not case:
+        raise ValueError("GAGS case not found")
+    actor_sub = str(actor_sub or "").strip()
+    if not actor_sub:
+        raise PermissionError("Authenticated reviewer identity required")
+    if actor_sub == case["submitter_sub"]:
+        raise PermissionError("Separation of duties: submitter cannot review own case")
+    role = require_role(db, case["project_id"], actor_sub, ("reviewer", "admin"))
+    return case, role
+
+
+def get_review_draft(db, case_id, actor_sub):
+    """Return only the authenticated reviewer's own resumable draft."""
+    _review_draft_actor(db, case_id, actor_sub)
+    init(db)
+    with connect(db) as connection:
+        row = connection.execute(
+            "SELECT * FROM gags_review_drafts WHERE case_id=? AND reviewer_sub=?",
+            (case_id, str(actor_sub).strip()),
+        ).fetchone()
+    if not row:
+        return {"checks": {}, "private_notes": "", "draft_decision": "", "updated_at": "", "stale": False}
+    try:
+        checks = json.loads(row["checks_json"] or "{}")
+    except (TypeError, ValueError):
+        checks = {}
+    current_snapshot = readiness(db, case_id)["snapshot_sha256"]
+    return {
+        "checks": checks if isinstance(checks, dict) else {},
+        "private_notes": row["private_notes"],
+        "draft_decision": row["draft_decision"],
+        "updated_at": row["updated_at"],
+        "stale": bool(row["snapshot_sha256"] and row["snapshot_sha256"] != current_snapshot),
+    }
+
+
+def save_review_draft(db, case_id, *, actor_sub, actor_name, checks,
+                      private_notes="", draft_decision=""):
+    """Save reviewer progress without recording or publishing an official decision."""
+    case, _ = _review_draft_actor(db, case_id, actor_sub)
+    actor_name = str(actor_name or "").strip()
+    if not actor_name or len(actor_name) > 320:
+        raise ValueError("Reviewer name is required")
+    if not isinstance(checks, dict):
+        raise ValueError("Review checklist must be a mapping")
+    allowed = {key for key, _ in REVIEW_PROGRESS_CHECKS}
+    clean_checks = {key: bool(checks.get(key, False)) for key in allowed}
+    private_notes = str(private_notes or "").strip()
+    if len(private_notes) > 6000:
+        raise ValueError("Draft notes exceed 6000 characters")
+    draft_decision = str(draft_decision or "").strip()
+    if draft_decision and draft_decision not in DECISIONS:
+        raise ValueError("Invalid draft recommendation")
+    gate = readiness(db, case_id)
+    now = utc_now()
+    init(db)
+    with connect(db) as connection:
+        connection.execute(
+            """INSERT INTO gags_review_drafts
+            (case_id,reviewer_sub,reviewer_name,checks_json,private_notes,draft_decision,snapshot_sha256,updated_at)
+            VALUES(?,?,?,?,?,?,?,?)
+            ON CONFLICT(case_id,reviewer_sub) DO UPDATE SET
+            reviewer_name=excluded.reviewer_name,checks_json=excluded.checks_json,
+            private_notes=excluded.private_notes,draft_decision=excluded.draft_decision,
+            snapshot_sha256=excluded.snapshot_sha256,updated_at=excluded.updated_at""",
+            (case["case_id"], str(actor_sub).strip(), actor_name,
+             canonical(clean_checks), private_notes, draft_decision,
+             gate["snapshot_sha256"], now),
+        )
+    return {"updated_at": now, "checks": clean_checks, "snapshot_sha256": gate["snapshot_sha256"]}
+
+
+def review_progress_for_project(db, project_id, actor_sub):
+    """Admin-only progress metadata; draft notes remain private to their author."""
+    from gags_vic.workflow.evidence_access import require_role
+
+    require_role(db, project_id, actor_sub, ("admin",))
+    init(db)
+    with connect(db) as connection:
+        reviewers = [dict(row) for row in connection.execute(
+            "SELECT subject,display_name FROM vic_evidence_access WHERE project_id=? AND role='reviewer' ORDER BY display_name",
+            (project_id,),
+        )]
+        cases = [dict(row) for row in connection.execute(
+            "SELECT case_id,title,declared_ai,intake_profile_json FROM gags_submissions WHERE project_id=? ORDER BY created_at DESC",
+            (project_id,),
+        )]
+        drafts = [dict(row) for row in connection.execute(
+            """SELECT d.case_id,d.reviewer_sub,d.checks_json,d.snapshot_sha256,d.updated_at
+            FROM gags_review_drafts d JOIN gags_submissions s ON s.case_id=d.case_id
+            WHERE s.project_id=?""", (project_id,),
+        )]
+    draft_map = {(row["case_id"], row["reviewer_sub"]): row for row in drafts}
+    rows = []
+    for case in cases:
+        official = latest_review(db, case["case_id"])
+        ai_required = readiness(db, case["case_id"])["ai_required"]
+        applicable_checks = [key for key, _ in REVIEW_PROGRESS_CHECKS if key != "ai" or ai_required]
+        for reviewer in reviewers:
+            draft = draft_map.get((case["case_id"], reviewer["subject"]))
+            checks = {}
+            if draft:
+                try:
+                    checks = json.loads(draft["checks_json"] or "{}")
+                except (TypeError, ValueError):
+                    checks = {}
+            completed = sum(bool(checks.get(key)) for key in applicable_checks)
+            stale = bool(draft and draft["snapshot_sha256"] != readiness(db, case["case_id"])["snapshot_sha256"])
+            rows.append({
+                "case_id": case["case_id"], "submission": case["title"],
+                "reviewer": reviewer["display_name"],
+                "progress": f"{completed}/{len(applicable_checks)} ({round(100 * completed / len(applicable_checks))}%)",
+                "status": "Evidence changed; refresh review" if stale else ("Decision recorded" if official else ("In progress" if draft else "Not started")),
+                "last saved": draft["updated_at"] if draft else "—",
+                "latest Centre decision": official["decision"].replace("_", " ").title() if official else "—",
+            })
+    return rows
 
 
 def create_case(db, project_id, version_id, *, actor_sub, actor_name,

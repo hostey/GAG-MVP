@@ -85,7 +85,13 @@ function normaliseFeed(payload) {
       summary: boundedText(raw.summary, 2200),
       why_it_matters: boundedText(raw.why_it_matters, 1800),
       gags_relevance: boundedText(raw.gags_relevance, 1800),
-      centre_opportunity: boundedText(raw.centre_opportunity, 1800),
+      // Preserve the complete Centre opportunity narrative. The request body
+      // is already capped at 1 MB, so this per-field bound remains ample while
+      // avoiding silent truncation of longer research recommendations.
+      centre_opportunity: boundedText(raw.centre_opportunity, 20000),
+      // Keep the source brief so GAGS can render the complete proposed section
+      // rather than only the short opportunity summary above.
+      full_brief_markdown: boundedText(raw.full_brief_markdown, 50000),
       confidence: boundedText(raw.confidence || "Not stated", 80),
       sources,
     };

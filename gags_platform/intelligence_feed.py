@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
@@ -17,7 +18,7 @@ import streamlit as st
 MAX_VISIBLE_ITEMS = 6
 LOAD_MORE_ITEMS = 6
 MAX_FEED_ITEMS = 100
-MAX_RESPONSE_BYTES = 1_000_000
+MAX_RESPONSE_BYTES = 5_000_000
 
 
 def _valid_https_url(value: object) -> str | None:
@@ -43,6 +44,48 @@ def _parse_time(value: object) -> datetime | None:
 
 def _clean_text(value: object, limit: int = 1600) -> str:
     return str(value or "").strip()[:limit]
+
+
+def _full_text(value: object) -> str:
+    """Keep long narrative fields intact; feed size is bounded at fetch time."""
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
+def _centre_opportunity(raw: dict) -> str:
+    """Read the Centre opportunity field across publisher label variants."""
+    aliases = {
+        "centre_opportunity",
+        "technology_opportunity_for_the_centre",
+        "technology opportunity for the centre",
+        "technology_opportunity",
+    }
+    for key, value in raw.items():
+        if str(key).strip().lower() in aliases and value:
+            return _full_text(value)
+    # Ignore punctuation and spacing variations in the human-readable label.
+    for key, value in raw.items():
+        normalized = "".join(character for character in str(key).lower() if character.isalnum())
+        if normalized in {"centreopportunity", "technologyopportunityforthecentre", "technologyopportunity"} and value:
+            return _full_text(value)
+    return ""
+
+
+def _full_opportunity_section(full_brief: object, fallback: str) -> str:
+    """Prefer the complete [PROPOSED] section in the source brief."""
+    text = _full_text(full_brief)
+    match = re.search(
+        r"(?im)^\s*\[PROPOSED\]\s*Technology opportunity for the Centre\s*:\s*",
+        text,
+    )
+    if not match:
+        return fallback
+    section = text[match.start():]
+    next_section = re.search(r"(?im)^\s*Funding watch\s*:", section)
+    if next_section:
+        section = section[:next_section.start()]
+    return section.strip()
 
 
 def _normalise_item(raw: object) -> dict | None:
@@ -75,7 +118,10 @@ def _normalise_item(raw: object) -> dict | None:
         "summary": _clean_text(raw.get("summary"), 2200),
         "why_it_matters": _clean_text(raw.get("why_it_matters"), 1800),
         "gags_relevance": _clean_text(raw.get("gags_relevance"), 1800),
-        "centre_opportunity": _clean_text(raw.get("centre_opportunity"), 1800),
+        # Publishers have used both the stable snake_case key and the
+        # presentation label. Accept either and do not truncate this field.
+        "centre_opportunity": _centre_opportunity(raw),
+        "full_brief_markdown": _full_text(raw.get("full_brief_markdown")),
         "confidence": _clean_text(raw.get("confidence") or "Not stated", 40),
         "sources": sources,
     }
@@ -145,9 +191,12 @@ def _show_intelligence_detail(item: dict) -> None:
     if item["gags_relevance"]:
         st.markdown("#### GAGS relevance")
         st.write(item["gags_relevance"])
-    if item["centre_opportunity"]:
+    opportunity = _full_opportunity_section(
+        item.get("full_brief_markdown", ""), item["centre_opportunity"]
+    )
+    if opportunity:
         st.markdown("#### Technology or research opportunity")
-        st.write(item["centre_opportunity"])
+        st.markdown(opportunity)
 
     st.divider()
     st.caption("Publisher confidence: " + item["confidence"])
