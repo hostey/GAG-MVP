@@ -223,6 +223,12 @@ def run_navigation():
     elif has_case_assignments:
         allowed_sections = {
             "": SECTIONS[""],
+            # A case specialist may submit and track their own work as a
+            # contributor. The Step 04 route remains restricted to active
+            # case assignments; submitting does not grant review access.
+            "My GAGS portal": (
+                ("pages/00_GAGS_Workspace.py", "Submit and track my innovations", False),
+            ),
             # Keep case-specific reviewers inside the same visible pathway
             # hierarchy as Venture Reviewers, while exposing only the one
             # page their assignment authorizes.
@@ -231,7 +237,7 @@ def run_navigation():
             ),
             "GAGS Centre operations": (("pages/08_GAGS_Expert_Onboarding.py", "Expert onboarding guide", False),),
         }
-        st.info(f"Expert case assignment found for {actor_name}. You can access only your assigned GAGS case reviews.")
+        st.info(f"Expert case assignment found for {actor_name}. You can submit and track your own innovations, and review only the cases assigned to you.")
     else:
         allowed_sections = {
             "": SECTIONS[""],

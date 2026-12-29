@@ -133,11 +133,24 @@ def submit_application(db, *, subject, display_name, email, issuer, primary_doma
         raise ValueError("Years of relevant experience must be between 0 and 60.")
     if not confidentiality_attested:
         raise ValueError("Confirm confidentiality and conflict-of-interest obligations.")
-    prior = application_for(db, subject)
-    if prior and prior["status"] in ("approved", "suspended"):
-        raise ValueError("An approved or suspended expert profile cannot be replaced by an applicant. Contact the Centre administrator.")
     now = _now()
     with connect(db) as c:
+        # Serialize competing clicks/requests so one OIDC subject can only create
+        # one application record. An update is permitted only after the Centre
+        # explicitly requests changes on that same record.
+        c.execute("BEGIN IMMEDIATE")
+        prior = c.execute("SELECT status FROM gags_expert_applications WHERE subject=?", (subject,)).fetchone()
+        prior_status = prior["status"] if prior else ""
+        if prior_status == "pending":
+            raise ValueError("Your expert application has already been submitted and is awaiting Centre review. Do not submit it again.")
+        if prior_status == "approved":
+            raise ValueError("Your expert profile is already approved. Contact the Centre administrator if your details need updating.")
+        if prior_status == "suspended":
+            raise ValueError("Your expert profile is suspended. Contact the Centre administrator.")
+        if prior_status == "declined":
+            raise ValueError("The Centre has completed its decision on this application. Contact the Centre administrator before taking further action.")
+        if prior_status and prior_status != "changes_requested":
+            raise ValueError("An application already exists for this account. Contact the Centre administrator.")
         c.execute("""INSERT INTO gags_expert_applications
           (subject,display_name,email,issuer,primary_domain,specialties_json,qualifications,
            experience_years,evidence_refs,affiliation,availability,conflict_declaration,
@@ -160,7 +173,7 @@ def submit_application(db, *, subject, display_name, email, issuer, primary_doma
             "availability": clean["availability"], "conflict_declaration": clean["conflict declaration"]
         }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         _append_expert_audit(c, subject=subject, actor_sub=subject, actor_name=display_name,
-                             action="expert_application_submitted",
+                             action="expert_application_resubmitted" if prior_status == "changes_requested" else "expert_application_submitted",
                              details={"profile_sha256": profile_fingerprint})
     return now
 

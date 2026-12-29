@@ -529,11 +529,14 @@ if profile:
         """,
         unsafe_allow_html=True,
     )
+    if raw_status == "pending":
+        st.info("Your application has already been received and is awaiting Centre verification. Please do not submit it again. The Centre will update this page if more information is needed.")
+        st.stop()
     if raw_status == "changes_requested":
-        st.caption(
-            "Submitting the form below updates your existing application rather than creating a "
-            "duplicate record."
-        )
+        st.warning("The Centre has requested changes. Update the existing application below and submit once; GAGS will update the same application record.")
+    elif raw_status == "declined":
+        st.info("The Centre has completed its decision on this application. Contact the Centre administrator if you need clarification.")
+        st.stop()
     else:
         st.caption(
             "Approval registers your expertise. A Centre administrator must separately assign a "

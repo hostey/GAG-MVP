@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 import html
+import io
 import json
+import re
+import zipfile
+from xml.sax.saxutils import escape as xml_escape
 
 import streamlit as st
 
@@ -199,6 +203,116 @@ try:
 except (TypeError, ValueError):
     st.error("GAGS could not read the registration dossier. Stop review and contact the system administrator.")
 st.caption(f"{pathway_label} · {selected_case.get('innovation_domain', 'domain not recorded')} · {selected_case.get('category', 'sector not recorded')} · version {selected_case['version_label']} · case {case_id}")
+
+# These exports contain the submitter-facing case context only. Review drafts,
+# reviewer notes, access rosters and audit records are deliberately excluded.
+submission_context = {
+    "case_id": case_id,
+    "venture": labels[selected_project],
+    "title": selected_case.get("title", ""),
+    "submission_type": pathway_label,
+    "domain": selected_case.get("innovation_domain", ""),
+    "category": selected_case.get("category", ""),
+    "version": selected_case.get("version_label", ""),
+    "problem_or_research_question": selected_case.get("problem", ""),
+    "proposed_approach": selected_case.get("proposal", ""),
+    "intended_benefit": selected_case.get("intended_benefit", ""),
+    "registration_dossier": registration,
+}
+
+def _context_text(value):
+    if value is None:
+        return "Not provided"
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    if isinstance(value, (str, int, float)):
+        return str(value) if str(value).strip() else "Not provided"
+    return ""
+
+def _context_docx(payload):
+    """Create a small, dependency-free Word document with readable sections."""
+    def paragraph(text, *, bold=False, size=None, after=120):
+        props = f'<w:spacing w:after="{after}"/>'
+        if bold or size:
+            props += "<w:rPr>" + ("<w:b/>" if bold else "") + (f'<w:sz w:val="{size}"/>' if size else "") + "</w:rPr>"
+        safe = xml_escape(str(text)).replace("\n", "</w:t></w:r><w:r><w:t xml:space=\"preserve\">")
+        return f"<w:p><w:pPr>{props}</w:pPr><w:r><w:t xml:space=\"preserve\">{safe}</w:t></w:r></w:p>"
+
+    body = [paragraph("GAGS Submission Context", bold=True, size=34, after=240),
+            paragraph("Reviewer copy · submitter-declared information", size=20, after=240)]
+    metadata = (("Case ID", payload["case_id"]), ("Venture", payload["venture"]),
+                ("Submission", payload["title"]), ("Pathway", payload["submission_type"]),
+                ("Domain", payload["domain"]), ("Category", payload["category"]),
+                ("Version", payload["version"]))
+    for label, value in metadata:
+        body.append(paragraph(f"{label}: {_context_text(value)}"))
+    for heading, key in (("Problem or research question", "problem_or_research_question"),
+                         ("Proposed approach", "proposed_approach"),
+                         ("Intended benefit", "intended_benefit")):
+        body.append(paragraph(heading, bold=True, size=24, after=80))
+        body.append(paragraph(_context_text(payload.get(key))))
+
+    def append_dossier(value, label=None, depth=0):
+        if isinstance(value, dict):
+            if label:
+                body.append(paragraph(label, bold=True, size=22 if depth < 2 else 20, after=60))
+            if not value:
+                body.append(paragraph("Not provided"))
+            for child_key, child_value in value.items():
+                append_dossier(child_value, str(child_key).replace("_", " ").strip().title(), depth + 1)
+        elif isinstance(value, list):
+            body.append(paragraph(label or "Items", bold=True, after=60))
+            if not value:
+                body.append(paragraph("Not provided"))
+            for child in value:
+                if isinstance(child, (dict, list)):
+                    append_dossier(child, "Entry", depth + 1)
+                else:
+                    body.append(paragraph("• " + _context_text(child)))
+        else:
+            body.append(paragraph(f"{label or 'Answer'}: {_context_text(value)}"))
+
+    body.append(paragraph("Structured registration dossier", bold=True, size=28, after=120))
+    if payload["registration_dossier"]:
+        for key, value in payload["registration_dossier"].items():
+            append_dossier(value, str(key).replace("_", " ").strip().title())
+    else:
+        body.append(paragraph("No structured registration answers were recorded."))
+    body.append(paragraph("This export contains submission context only. It excludes reviewer notes and Centre-only records.", size=18, after=0))
+
+    document_xml = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:body>' + "".join(body) + '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/>'
+        '<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>'
+        '</w:body></w:document>')
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            '</Types>')
+        archive.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            '</Relationships>')
+        archive.writestr("word/document.xml", document_xml)
+    return output.getvalue()
+
+safe_case = re.sub(r"[^A-Za-z0-9_-]+", "_", case_id).strip("_") or "gags_case"
+download_cols = st.columns(2)
+with download_cols[0]:
+    st.download_button("Download submission context · Word", data=_context_docx(submission_context),
+        file_name=f"GAGS_Submission_Context_{safe_case}.docx",
+        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        use_container_width=True)
+with download_cols[1]:
+    st.download_button("Download submission context · JSON",
+        data=json.dumps(submission_context, ensure_ascii=False, indent=2).encode("utf-8"),
+        file_name=f"GAGS_Submission_Context_{safe_case}.json", mime="application/json",
+        use_container_width=True)
+
 with st.expander("Submission context", expanded=False):
     st.markdown("**Structured registration dossier — submitter-declared, not independently verified**")
     if registration:

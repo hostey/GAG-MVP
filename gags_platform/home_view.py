@@ -10,16 +10,17 @@ from gags_platform.intelligence_feed import render_intelligence_rail
 st.set_page_config(page_title="GAGS · Global AI Governance Framework", page_icon="⚖️", layout="wide")
 inject_workflow_style()
 inject_gags_white_style()
-render_hero(
-    "Global AI Governance Framework · Veritas University",
-    "A clear route from innovation to evidence",
-    "GAGS helps the Centre examine an idea, research output, venture or innovation through scientific investigation and proportionate AI assurance—then records what the evidence supports and what still needs work.",
-)
-render_flow(0)
-
-main, intelligence = st.columns([2.1, 1], gap="large")
+# The native Streamlit navigation is the left pane. Keep all Home content in
+# the centre pane and the live intelligence rail in the right pane.
+main, intelligence = st.columns([2.15, 1], gap="large", vertical_alignment="top")
 
 with main:
+    render_hero(
+        "Global AI Governance Framework · Veritas University",
+        "A clear route from innovation to evidence",
+        "GAGS helps the Centre examine an idea, research output, venture or innovation through scientific investigation and proportionate AI assurance—then records what the evidence supports and what still needs work.",
+    )
+    render_flow(0)
     allowed_paths = set(st.session_state.get("gags_allowed_page_paths", ()))
     start, overview = st.columns([1.05, 1], gap="large")
     with start:
@@ -48,23 +49,29 @@ with main:
     st.markdown('<div class="gags-note"><strong>Assurance boundary:</strong> a GAGS assessment supports a responsible next decision. It is not regulatory certification, clinical clearance, investment approval or permission to deploy.</div>', unsafe_allow_html=True)
 
     lab_pages = (
-        ("pages/02_Healthcare_Equity.py", "Healthcare Equity"),
-        ("pages/3_Sustainable_Agrotech.py", "Sustainable Agrotech"),
-        ("pages/Education_equity.py", "Education Equity"),
-        ("pages/Financial_Inclusion.py", "Financial Inclusion"),
-        ("pages/2_National_Security.py", "National Security"),
-        ("pages/judicial_system.py", "Judicial Systems"),
+        ("pages/02_Healthcare_Equity.py", "Healthcare Equity", "🏥", "Examine healthcare AI claims, subgroup outcomes and access constraints. This research space supports clinical AI assurance work; it does not provide clinical clearance."),
+        ("pages/Education_equity.py", "Education Equity", "🎓", "Study educational AI predictions and decisions for performance gaps, fairness, opportunity and effects on students."),
+        ("pages/Financial_Inclusion.py", "Financial Inclusion", "💳", "Compare model performance with approval and error patterns across customer groups, with attention to access and inclusion."),
+        ("pages/3_Sustainable_Agrotech.py", "Sustainable Agrotech", "🌱", "Explore agricultural AI performance and fairness across farmer groups and operating contexts."),
+        ("pages/2_National_Security.py", "National Security", "🛡️", "Investigate detection performance, false alarms, fairness and security–liberty trade-offs in security systems."),
+        ("pages/judicial_system.py", "Judicial Systems", "⚖️", "Examine justice decision-support systems through error patterns, fairness, human oversight and rights impacts."),
     )
-    visible_labs = [(path, title) for path, title in lab_pages if path in allowed_paths]
+    visible_labs = [item for item in lab_pages if item[0] in allowed_paths]
     if visible_labs:
-        with st.expander("Explore GAGS research laboratories"):
-            st.write("The domain laboratories support specialised GAGS research. They are separate from the four-step submission and assurance pathway.")
-            for offset in range(0, len(visible_labs), 2):
-                lab_columns = st.columns(2)
-                for column, (path, title) in zip(lab_columns, visible_labs[offset:offset + 2]):
-                    column.page_link(path, label=title)
+        st.markdown('<div class="gags-section-title">GAGS research laboratories</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<p class="gags-muted">Domain workbenches for specialised GAGS research. Start and track an innovation through the four-step assurance pathway; use a laboratory when the case needs deeper domain analysis.</p>',
+            unsafe_allow_html=True,
+        )
+        for offset in range(0, len(visible_labs), 2):
+            lab_columns = st.columns(2, gap="medium")
+            for column, (path, title, icon, detail) in zip(lab_columns, visible_labs[offset:offset + 2]):
+                with column:
+                    with st.container(border=True):
+                        st.markdown(f"### {icon} {title}")
+                        st.write(detail)
+                        st.page_link(path, label=f"Open {title} laboratory", icon="↗", use_container_width=True)
 
 with intelligence:
-    with st.container(height="stretch", border=True, key="gags_intelligence_full_height_panel"):
-        render_intelligence_rail()
+    render_intelligence_rail()
 
