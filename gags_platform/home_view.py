@@ -49,12 +49,12 @@ with main:
     st.markdown('<div class="gags-note"><strong>Assurance boundary:</strong> a GAGS assessment supports a responsible next decision. It is not regulatory certification, clinical clearance, investment approval or permission to deploy.</div>', unsafe_allow_html=True)
 
     lab_pages = (
-        ("pages/02_Healthcare_Equity.py", "Healthcare Equity", "🏥", "Examine healthcare AI claims, subgroup outcomes and access constraints. This research space supports clinical AI assurance work; it does not provide clinical clearance."),
-        ("pages/Education_equity.py", "Education Equity", "🎓", "Study educational AI predictions and decisions for performance gaps, fairness, opportunity and effects on students."),
-        ("pages/Financial_Inclusion.py", "Financial Inclusion", "💳", "Compare model performance with approval and error patterns across customer groups, with attention to access and inclusion."),
-        ("pages/3_Sustainable_Agrotech.py", "Sustainable Agrotech", "🌱", "Explore agricultural AI performance and fairness across farmer groups and operating contexts."),
-        ("pages/2_National_Security.py", "National Security", "🛡️", "Investigate detection performance, false alarms, fairness and security–liberty trade-offs in security systems."),
-        ("pages/judicial_system.py", "Judicial Systems", "⚖️", "Examine justice decision-support systems through error patterns, fairness, human oversight and rights impacts."),
+        ("pages/02_Healthcare_Equity.py", "Healthcare Equity", "", "Examine healthcare AI claims, subgroup outcomes and access constraints. This research space supports clinical AI assurance work; it does not provide clinical clearance."),
+        ("pages/Education_equity.py", "Education Equity", "", "Study educational AI predictions and decisions for performance gaps, fairness, opportunity and effects on students."),
+        ("pages/Financial_Inclusion.py", "Financial Inclusion", "", "Compare model performance with approval and error patterns across customer groups, with attention to access and inclusion."),
+        ("pages/3_Sustainable_Agrotech.py", "Sustainable Agrotech", "", "Explore agricultural AI performance and fairness across farmer groups and operating contexts."),
+        ("pages/2_National_Security.py", "National Security", "", "Investigate detection performance, false alarms, fairness and security–liberty trade-offs in security systems."),
+        ("pages/judicial_system.py", "Judicial Systems", "", "Examine justice decision-support systems through error patterns, fairness, human oversight and rights impacts."),
     )
     visible_labs = [item for item in lab_pages if item[0] in allowed_paths]
     if visible_labs:
